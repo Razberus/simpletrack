@@ -1,19 +1,17 @@
-/** Выбранный день переживает обновление страницы, но не полное закрытие приложения. */
-const KEY = 'diaryDay';
-
-export function readPickedDay(): string | undefined {
+/** Выбранные день и вкладка переживают обновление страницы, но не полное закрытие приложения. */
+export function readSession(key: 'diaryDay' | 'tab'): string | undefined {
   try {
-    return sessionStorage.getItem(KEY) ?? undefined;
+    return sessionStorage.getItem(key) ?? undefined;
   } catch {
     return undefined;
   }
 }
 
-export function writePickedDay(day: string | undefined): void {
+export function writeSession(key: 'diaryDay' | 'tab', value: string | undefined): void {
   try {
-    if (day) sessionStorage.setItem(KEY, day);
-    else sessionStorage.removeItem(KEY);
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
   } catch {
-    // Без хранилища сессии день просто не запомнится.
+    // Без хранилища сессии выбор просто не запомнится.
   }
 }

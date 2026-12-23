@@ -8,6 +8,9 @@ import { dateToDayKey, dayKeyToDate, fullYears, maskDate, toDayKey } from '../do
 import { AppError } from '../domain/errors';
 import { ACTIVITY, GOAL, calculateNorm, goalConflict, needsDoctorWarning } from '../domain/norm';
 import { parseNumber } from '../domain/numbers';
+import type { Draft } from '../platform/drafts';
+import { Dialog } from './Dialog';
+import { useUnsaved } from './unsaved';
 
 const empty = {
   sex: 'male', birthDate: '', height: '', weight: '', target: '', activity: 'min', goal: 'keep',
@@ -50,7 +53,8 @@ function fromForm(f: Form): ProfileData {
     throw new AppError('MACRO_SUM', 'Проценты белков, жиров и углеводов должны в сумме давать 100');
   }
   const weightKg = num(f.weight, 'Вес', 30, 300);
-  const targetWeightKg = num(f.target, 'Целевой вес', 30, 300);
+  // При поддержании целевой вес не спрашивается и равен текущему.
+  const targetWeightKg = f.goal === 'keep' ? weightKg : num(f.target, 'Целевой вес', 30, 300);
   const conflict = goalConflict(f.goal as ProfileData['goal'], weightKg, targetWeightKg);
   if (conflict) throw new AppError('GOAL_WEIGHT', conflict);
   return {
@@ -73,12 +77,13 @@ function fromForm(f: Form): ProfileData {
   };
 }
 
-export function ProfileSection() {
+export function ProfileSection({ resume }: { resume?: Draft }) {
   const [form, setForm] = useState<Form>(empty);
   const [saved, setSaved] = useState<ProfileData>();
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [conflict, setConflict] = useState('');
 
   const fail = async (error: unknown) => setMessage(await reportError(db, error, __APP_VERSION__));
 
@@ -99,7 +104,27 @@ export function ProfileSection() {
     setMessage('');
   };
 
-  const save = async () => {
+  useEffect(() => {
+    if (resume?.kind !== 'profile') return;
+    setForm({ ...empty, ...(resume.form as Partial<Form>) });
+    setEditing(true);
+  }, [resume]);
+
+  const cancel = () => {
+    setForm(saved ? toForm(saved) : empty);
+    setEditing(false);
+    setConflict('');
+    setMessage('');
+  };
+
+  const save = async (): Promise<boolean> => {
+    // Несоответствие цели и веса исправляется прямо в окне.
+    const clash = goalConflict(form.goal as ProfileData['goal'], Number(form.weight.replace(',', '.')), Number(form.target.replace(',', '.')));
+    if (clash && form.weight && form.target) {
+      setConflict(clash);
+      return false;
+    }
+    setConflict('');
     try {
       const data = fromForm(form);
       await saveProfile(db, data);
@@ -109,12 +134,17 @@ export function ProfileSection() {
       setEditing(false);
       setMessage('Анкета сохранена');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return true;
     } catch (error) {
       // Ошибка ввода — не сбой программы, в журнал не пишем.
       if (error instanceof AppError) setMessage(error.message);
       else await fail(error);
+      return false;
     }
   };
+
+  const dirty = loaded && JSON.stringify(form) !== JSON.stringify(saved ? toForm(saved) : empty);
+  useUnsaved(dirty ? { kind: 'profile', form } : null, { save, discard: cancel });
 
   const input = (key: keyof Form, label: string, type = 'text') => (
     <label>
@@ -187,9 +217,9 @@ export function ProfileSection() {
       </label>
       {input('height', 'Рост, см')}
       {input('weight', 'Вес, кг')}
-      {input('target', 'Целевой вес, кг')}
       {select('activity', 'Активность', Object.entries(ACTIVITY).map(([k, v]) => [k, v.label]))}
       {select('goal', 'Цель', Object.entries(GOAL).map(([k, v]) => [k, v.label]))}
+      {form.goal !== 'keep' && input('target', 'Целевой вес, кг')}
       {!form.manual && (
         <>
           {input('protein', 'Белки, %')}
@@ -211,10 +241,20 @@ export function ProfileSection() {
       )}
       <button type="button" onClick={() => void save()}>Сохранить анкету</button>
       {saved && (
-        <button type="button" onClick={() => { setEditing(false); setMessage(''); }}>Отмена</button>
+        <button type="button" onClick={cancel}>Отмена</button>
       )}
       <p role="status">{message}</p>
         </>
+      )}
+      {conflict && (
+        <Dialog title="Проверьте цель и вес">
+          <p>{conflict}</p>
+          {select('goal', 'Цель', Object.entries(GOAL).map(([k, v]) => [k, v.label]))}
+          {input('weight', 'Вес, кг')}
+          {form.goal !== 'keep' && input('target', 'Целевой вес, кг')}
+          <button type="button" onClick={() => void save()}>Сохранить</button>
+          <button type="button" className="secondary" onClick={() => setConflict('')}>Вернуться к анкете</button>
+        </Dialog>
       )}
     </section>
   );

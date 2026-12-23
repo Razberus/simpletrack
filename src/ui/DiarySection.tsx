@@ -7,14 +7,14 @@ import type { DayNorm, FoodLog } from '../db/types';
 import { formatDay, shiftDay, toDayKey } from '../domain/dates';
 import { ACTIVITY, GOAL } from '../domain/norm';
 import { one, scale, sumLogs } from '../domain/portion';
-import { readPickedDay, writePickedDay } from '../platform/session';
+import { readSession, writeSession } from '../platform/session';
 import { AddEntry } from './AddEntry';
 import { EditEntry } from './EditEntry';
 import { NutrientTable } from './NutrientTable';
 
 export function DiarySection({ active }: { active: boolean }) {
   // Пустой выбор означает «сегодня».
-  const [picked, setPicked] = useState(readPickedDay);
+  const [picked, setPicked] = useState(() => readSession('diaryDay'));
   const [today, setToday] = useState(() => toDayKey(new Date()));
   const [editing, setEditing] = useState<FoodLog>();
   const day = picked ?? today;
@@ -65,7 +65,7 @@ export function DiarySection({ active }: { active: boolean }) {
 
   const total = sumLogs(logs);
   const pick = (key: string | undefined) => {
-    writePickedDay(key);
+    writeSession('diaryDay', key);
     setPicked(key);
   };
   const go = (key: string) => pick(key >= today ? undefined : key);

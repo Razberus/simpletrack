@@ -5,12 +5,13 @@ import { deleteFood, findFoods } from '../db/foods';
 import { outdatedLogs } from '../db/logs';
 import type { Food, FoodLog } from '../db/types';
 import { RecalcDialog } from './RecalcDialog';
+import type { Draft } from '../platform/drafts';
 import { FoodForm } from './FoodForm';
 import { NutrientTable } from './NutrientTable';
 
-type View = { name: 'list' } | { name: 'card'; food: Food } | { name: 'form'; food?: Food } | { name: 'recalc'; food: Food; logs: FoodLog[] };
+type View = { name: 'list' } | { name: 'card'; food: Food } | { name: 'form'; food?: Food; draft?: Draft } | { name: 'recalc'; food: Food; logs: FoodLog[] };
 
-export function FoodsSection({ active }: { active: boolean }) {
+export function FoodsSection({ active, resume }: { active: boolean; resume?: Draft }) {
   const [view, setView] = useState<View>({ name: 'list' });
   const [query, setQuery] = useState('');
   const [foods, setFoods] = useState<Food[]>([]);
@@ -30,6 +31,13 @@ export function FoodsSection({ active }: { active: boolean }) {
     window.scrollTo({ top: 0 });
   };
 
+  useEffect(() => {
+    if (resume?.kind !== 'food') return;
+    db.foods.get(resume.foodId ?? '')
+      .then((food) => open({ name: 'form', food, draft: resume }))
+      .catch(fail);
+  }, [resume]);
+
   if (view.name === 'form') {
     const done = async (saved?: Food) => {
       const food = saved ?? view.food;
@@ -38,7 +46,7 @@ export function FoodsSection({ active }: { active: boolean }) {
       const logs = saved && view.food ? await outdatedLogs(db, saved) : [];
       open(logs.length > 0 ? { name: 'recalc', food, logs } : { name: 'card', food });
     };
-    return <FoodForm food={view.food} onDone={(saved) => void done(saved).catch(fail)} />;
+    return <FoodForm food={view.food} draft={view.draft} onDone={(saved) => void done(saved).catch(fail)} />;
   }
 
   if (view.name === 'recalc') {

@@ -6,17 +6,22 @@ import type { Food, Serving } from '../db/types';
 import { AppError } from '../domain/errors';
 import { caloriesSuspicious, macroCalories, parseFiber, parseNutrients } from '../domain/food';
 import { parseNumber } from '../domain/numbers';
+import type { Draft } from '../platform/drafts';
+import { useUnsaved } from './unsaved';
 
-export function FoodForm({ food, onDone }: { food?: Food; onDone: (saved?: Food) => void }) {
-  const [form, setForm] = useState({
+interface Props { food?: Food; draft?: Draft; onDone: (saved?: Food) => void }
+
+export function FoodForm({ food, draft, onDone }: Props) {
+  const [initial] = useState(() => ({
     name: food?.name ?? '', brand: food?.brand ?? '', barcode: food?.barcode ?? '',
     fiber: String(food?.fiber ?? ''),
     calories: String(food?.calories ?? ''), protein: String(food?.protein ?? ''),
     fat: String(food?.fat ?? ''), carbs: String(food?.carbs ?? ''),
-  });
-  const [servings, setServings] = useState(
-    (food?.servings ?? []).map((s: Serving) => ({ id: s.id, name: s.name, grams: String(s.grams) })),
-  );
+  }));
+  const [initialServings] = useState(() =>
+    (food?.servings ?? []).map((s: Serving) => ({ id: s.id, name: s.name, grams: String(s.grams) })));
+  const [form, setForm] = useState(() => ({ ...initial, ...(draft?.form as Partial<typeof initial> | undefined) }));
+  const [servings, setServings] = useState((draft?.servings as typeof initialServings | undefined) ?? initialServings);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -28,7 +33,7 @@ export function FoodForm({ food, onDone }: { food?: Food; onDone: (saved?: Food)
     // Пока поля заполнены не до конца, предупреждать не о чем.
   }
 
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
     setBusy(true);
     try {
       const name = form.name.trim();
@@ -46,11 +51,16 @@ export function FoodForm({ food, onDone }: { food?: Food; onDone: (saved?: Food)
         }),
       }, food?.id);
       onDone(saved);
+      return true;
     } catch (error) {
       setMessage(error instanceof AppError ? error.message : await reportError(db, error, __APP_VERSION__));
       setBusy(false);
+      return false;
     }
   };
+
+  const dirty = JSON.stringify([form, servings]) !== JSON.stringify([initial, initialServings]);
+  useUnsaved(dirty ? { kind: 'food', foodId: food?.id, form, servings } : null, { save, discard: () => onDone() });
 
   const input = (key: keyof typeof form, label: string, mode: 'text' | 'decimal' | 'numeric' = 'text') => (
     <label>
