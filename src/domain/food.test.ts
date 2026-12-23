@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caloriesSuspicious, parseNutrients } from './food';
+import { caloriesSuspicious, parseFiber, parseNutrients } from './food';
 import { matches, searchText } from './search';
 
 describe('поиск', () => {
@@ -19,6 +19,11 @@ describe('свой продукт', () => {
     expect(parseNutrients(ok).protein).toBe(2.9);
     expect(() => parseNutrients({ ...ok, calories: '901' })).toThrow();
     expect(() => parseNutrients({ ...ok, protein: '60', carbs: '50' })).toThrow('100 г');
+  });
+  it('принимает клетчатку или пустое поле', () => {
+    expect(parseFiber('', parseNutrients(ok))).toBeUndefined();
+    expect(parseFiber('12,5', parseNutrients(ok))).toBe(12.5);
+    expect(() => parseFiber('95', parseNutrients(ok))).toThrow();
   });
   it('замечает странные калории', () => {
     expect(caloriesSuspicious(parseNutrients(ok))).toBe(false);

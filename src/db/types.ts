@@ -20,6 +20,7 @@ export interface Profile extends Base {
 }
 export interface Serving { id: string; name: string; grams: number }
 export interface Food extends Base, Nutrients {
+  fiber?: number;
   name: string;
   brand?: string;
   barcode?: string;
@@ -34,7 +35,7 @@ export interface FoodLog extends Base {
   timezoneOffset: number;
   mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack1' | 'snack2';
   foodId: string;
-  snapshot: Nutrients & { name: string; brand?: string };
+  snapshot: Nutrients & { name: string; brand?: string; fiber?: number };
   amount: number;
   servingName: string | null;
   servingGrams: number | null;

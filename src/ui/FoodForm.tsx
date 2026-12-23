@@ -4,15 +4,13 @@ import { reportError } from '../db/errorLog';
 import { saveFood } from '../db/foods';
 import type { Food, Serving } from '../db/types';
 import { AppError } from '../domain/errors';
-import { caloriesSuspicious, macroCalories, parseNutrients } from '../domain/food';
+import { caloriesSuspicious, macroCalories, parseFiber, parseNutrients } from '../domain/food';
 import { parseNumber } from '../domain/numbers';
-
-const CATEGORIES = ['Молочные', 'Мясо и рыба', 'Крупы и макароны', 'Хлеб и выпечка', 'Овощи и фрукты', 'Сладости', 'Напитки', 'Готовые блюда', 'Другое'];
 
 export function FoodForm({ food, onDone }: { food?: Food; onDone: (saved?: Food) => void }) {
   const [form, setForm] = useState({
     name: food?.name ?? '', brand: food?.brand ?? '', barcode: food?.barcode ?? '',
-    category: food?.category ?? 'Другое',
+    fiber: String(food?.fiber ?? ''),
     calories: String(food?.calories ?? ''), protein: String(food?.protein ?? ''),
     fat: String(food?.fat ?? ''), carbs: String(food?.carbs ?? ''),
   });
@@ -39,8 +37,9 @@ export function FoodForm({ food, onDone }: { food?: Food; onDone: (saved?: Food)
         name,
         brand: form.brand.trim() || undefined,
         barcode: form.barcode.trim() || undefined,
-        category: form.category,
+        category: '',
         ...parseNutrients(form),
+        fiber: parseFiber(form.fiber, parseNutrients(form)),
         servings: servings.map((s) => {
           if (!s.name.trim()) throw new AppError('SERVING_NAME', 'Укажите название порции');
           return { id: s.id, name: s.name.trim(), grams: parseNumber(s.grams, 'Граммы порции', { min: 0.1, max: 5000 }) };
@@ -66,18 +65,13 @@ export function FoodForm({ food, onDone }: { food?: Food; onDone: (saved?: Food)
     <section>
       <h2>{food ? 'Изменить продукт' : 'Новый продукт'}</h2>
       {input('name', 'Название')}
-      {input('brand', 'Производитель (можно не заполнять)')}
-      <label>
-        Категория
-        <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-          {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-        </select>
-      </label>
+      {input('brand', 'Бренд (можно не заполнять)')}
       <h3>На 100 г</h3>
       {input('calories', 'Калории, ккал', 'decimal')}
       {input('protein', 'Белки, г', 'decimal')}
       {input('fat', 'Жиры, г', 'decimal')}
       {input('carbs', 'Углеводы, г', 'decimal')}
+      {input('fiber', 'Клетчатка (пищевые волокна), г — если указана', 'decimal')}
       {warning && <p className="warning">{warning}</p>}
       <h3>Порции (можно не заполнять)</h3>
       {servings.map((s) => (

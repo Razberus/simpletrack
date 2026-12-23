@@ -40,9 +40,9 @@ export function FoodsSection() {
     return (
       <section>
         <h2>{food.name}</h2>
-        <p>{[food.brand, food.category].filter(Boolean).join(' · ')}</p>
+        <p>{food.brand}</p>
         <p className="big">{food.calories} ккал</p>
-        <p>на 100 г<br />Белки {food.protein} г · Жиры {food.fat} г · Углеводы {food.carbs} г</p>
+        <p>на 100 г<br />Белки {food.protein} г · Жиры {food.fat} г · Углеводы {food.carbs} г<br />Клетчатка: {food.fiber === undefined ? 'не указана' : `${food.fiber} г`}</p>
         {food.servings.map((s) => <p key={s.id}>{s.name} — {s.grams} г</p>)}
         {food.barcode && <p>Штрих-код: {food.barcode}</p>}
         {food.origin === 'own' && (

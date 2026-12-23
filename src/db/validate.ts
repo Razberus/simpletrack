@@ -44,7 +44,7 @@ export const tableChecks: Record<string, Check> = {
   })),
   foods: list(obj({
     ...base, ...nutrients,
-    name: str, brand: optional(str), barcode: optional(str), category: str,
+    name: str, fiber: optional(num(0, 100)), brand: optional(str), barcode: optional(str), category: str,
     servings: list(obj({ id: str, name: str, grams: num() })),
     origin: oneOf('base', 'own'), source: str, searchText: str,
   })),
@@ -54,7 +54,7 @@ export const tableChecks: Record<string, Check> = {
     timezoneOffset: num(-840, 720),
     mealType: oneOf('breakfast', 'lunch', 'dinner', 'snack1', 'snack2'),
     foodId: str,
-    snapshot: obj({ ...nutrients, name: str, brand: optional(str) }),
+    snapshot: obj({ ...nutrients, fiber: optional(num(0, 100)), name: str, brand: optional(str) }),
     amount: num(), servingName: nullable(str), servingGrams: nullable(num()), grams: num(),
   })),
   weights: list(obj({ ...base, dayKey: day, weight: num(30, 300) })),
