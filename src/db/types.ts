@@ -41,6 +41,12 @@ export interface FoodLog extends Base {
   servingGrams: number | null;
   grams: number;
 }
+export interface DayNorm extends Base, Nutrients {
+  dayKey: string;
+  goal: Profile['goal'];
+  activity: Profile['activity'];
+  manual: boolean;
+}
 export interface Weight extends Base { dayKey: string; weight: number }
 export interface Setting extends Base { key: string; value: string | number }
 export interface ErrorEntry { id: string; time: number; code: string; message: string; appVersion: string }

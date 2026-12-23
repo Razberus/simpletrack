@@ -39,7 +39,8 @@ export function parseBackup(text: string): Backup {
   if (data.schemaVersion > SCHEMA_VERSION) {
     throw new AppError('IMPORT_NEWER', 'Файл создан более новой версией. Сначала обновите приложение');
   }
-  // Когда появится версия 2, здесь будет перенос старых файлов.
+  // В файлах версии 1 ещё не было истории норм.
+  if (data.schemaVersion === 1) (data.tables as Backup['tables']).norms = [];
   for (const [name, check] of Object.entries(tableChecks)) check(data.tables[name], name);
   return data as Backup;
 }

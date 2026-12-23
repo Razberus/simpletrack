@@ -2,24 +2,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
 import { MEALS, dayLogs } from '../db/logs';
-import { getProfile } from '../db/profile';
-import type { FoodLog, Nutrients, Profile } from '../db/types';
-import { formatDay, fullYears, shiftDay, toDayKey } from '../domain/dates';
-import { calculateNorm } from '../domain/norm';
+import { listNorms, normFor, syncNorm } from '../db/norms';
+import type { DayNorm, FoodLog } from '../db/types';
+import { formatDay, shiftDay, toDayKey } from '../domain/dates';
+import { ACTIVITY, GOAL } from '../domain/norm';
 import { one, scale, sumLogs } from '../domain/portion';
+import { readPickedDay, writePickedDay } from '../platform/session';
 import { AddEntry } from './AddEntry';
 import { EditEntry } from './EditEntry';
 import { NutrientTable } from './NutrientTable';
 
 export function DiarySection({ active }: { active: boolean }) {
   // Пустой выбор означает «сегодня».
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState(readPickedDay);
   const [today, setToday] = useState(() => toDayKey(new Date()));
   const [editing, setEditing] = useState<FoodLog>();
-  const [goal, setGoal] = useState<Profile['goal']>('keep');
   const day = picked ?? today;
   const [logs, setLogs] = useState<FoodLog[]>([]);
-  const [norm, setNorm] = useState<Nutrients>();
+  const [norm, setNorm] = useState<DayNorm>();
   const [adding, setAdding] = useState<(typeof MEALS)[number]>();
   const [message, setMessage] = useState('');
 
@@ -27,10 +27,9 @@ export function DiarySection({ active }: { active: boolean }) {
     try {
       const today = toDayKey(new Date());
       setToday(today);
+      await syncNorm(db, today);
       setLogs(await dayLogs(db, picked ?? today));
-      const p = await getProfile(db);
-      setGoal(p?.goal ?? 'keep');
-      setNorm(p && (p.manualNorm ?? calculateNorm({ ...p, age: fullYears(p.birthDate, today) })));
+      setNorm(normFor(await listNorms(db), picked ?? today));
     } catch (error) {
       setMessage(await reportError(db, error, __APP_VERSION__));
     }
@@ -65,7 +64,11 @@ export function DiarySection({ active }: { active: boolean }) {
   }
 
   const total = sumLogs(logs);
-  const go = (key: string) => setPicked(key >= today ? undefined : key);
+  const pick = (key: string | undefined) => {
+    writePickedDay(key);
+    setPicked(key);
+  };
+  const go = (key: string) => pick(key >= today ? undefined : key);
 
   return (
     <section>
@@ -75,8 +78,14 @@ export function DiarySection({ active }: { active: boolean }) {
         <input type="date" aria-label="Дата" value={day} max={today} onChange={(e) => e.target.value && go(e.target.value)} />
         <button type="button" className="secondary" aria-label="Следующий день" disabled={day === today} onClick={() => go(shiftDay(day, 1))}>▶</button>
       </div>
-      {day !== today && <button type="button" onClick={() => setPicked(undefined)}>Вернуться к сегодня</button>}
-      <NutrientTable head="Съедено" values={total} norm={norm} goal={goal} />
+      {day !== today && <button type="button" onClick={() => pick(undefined)}>Вернуться к сегодня</button>}
+      <NutrientTable head="Съедено" values={total} norm={norm} goal={norm?.goal} />
+      {norm && (
+        <p>
+          Цель: {GOAL[norm.goal].label.toLowerCase()} · активность: {ACTIVITY[norm.activity].label.split(':')[0]!.toLowerCase()}
+          {norm.manual && ' · норма задана вручную'}
+        </p>
+      )}
       {total.fiberMissing > 0 && (
         <p className="warning">Клетчатка посчитана не полностью: записей без неё — {total.fiberMissing}.</p>
       )}

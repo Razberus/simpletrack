@@ -2,6 +2,7 @@ import type { Nutrients } from '../db/types';
 import { useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
+import { syncNorm } from '../db/norms';
 import { getProfile, saveProfile, type ProfileData } from '../db/profile';
 import { dateToDayKey, dayKeyToDate, fullYears, maskDate, toDayKey } from '../domain/dates';
 import { AppError } from '../domain/errors';
@@ -98,6 +99,7 @@ export function ProfileSection() {
     try {
       const data = fromForm(form);
       await saveProfile(db, data);
+      await syncNorm(db, toDayKey(new Date()));
       setSaved(data);
       setForm(toForm(data));
       setEditing(false);

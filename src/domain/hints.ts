@@ -1,7 +1,9 @@
 import type { Profile } from '../db/types';
 import { one } from './portion';
 
-export type Metric = 'calories' | 'protein' | 'fat' | 'carbs';
+export type Metric = 'calories' | 'protein' | 'fat' | 'carbs' | 'fiber';
+/** Ориентир ВОЗ для взрослых: не меньше 25 г клетчатки в день. */
+export const FIBER_NORM = 25;
 export interface Hint { text: string; tone: 'normal' | 'good' | 'near' | 'over' }
 
 /** Подсказка по показателю: что с ним делать и где он сейчас. «Близко» — с 90 % нормы. */
@@ -10,7 +12,7 @@ export function hint(metric: Metric, value: number, norm: number, goal: Profile[
   const eaten = round(value);
   const diff = round(Math.abs(norm - eaten));
   const amount = metric === 'calories' ? `${one(diff)} ккал` : `${one(diff)} г`;
-  const mustReach = metric === 'protein' || (metric === 'calories' && goal === 'gain');
+  const mustReach = metric === 'protein' || metric === 'fiber' || (metric === 'calories' && goal === 'gain');
   if (mustReach) {
     return eaten >= norm
       ? { text: 'Набрано', tone: 'good' }

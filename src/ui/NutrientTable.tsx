@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { Nutrients, Profile } from '../db/types';
-import { hint } from '../domain/hints';
+import { FIBER_NORM, hint } from '../domain/hints';
 import { one } from '../domain/portion';
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
 }
 
 export function NutrientTable({ head, values, missing, norm, goal }: Props) {
+  const fiberTip = norm && goal ? hint('fiber', values.fiber ?? 0, FIBER_NORM, goal) : undefined;
   const rows = [
     ['Калории, ккал', 'calories'], ['Белки, г', 'protein'], ['Жиры, г', 'fat'], ['Углеводы, г', 'carbs'],
   ] as const;
@@ -34,11 +35,12 @@ export function NutrientTable({ head, values, missing, norm, goal }: Props) {
             </Fragment>
           );
         })}
-        <tr>
+        <tr className={fiberTip ? 'with-hint' : ''}>
           <th>Клетчатка, г</th>
           <td>{missing || values.fiber === undefined ? 'не указана' : one(values.fiber)}</td>
-          {norm && <td></td>}
+          {norm && <td>{FIBER_NORM}</td>}
         </tr>
+        {fiberTip && <tr><td colSpan={3} className={`hint ${fiberTip.tone}`}>{fiberTip.text}</td></tr>}
       </tbody>
     </table>
   );
