@@ -4,7 +4,7 @@ import { sumLogs } from '../domain/portion';
 import { createBackup, parseBackup } from './backup';
 import { AppDb } from './db';
 import { deleteFood, saveFood } from './foods';
-import { addLog, dayLogs } from './logs';
+import { addLog, dayLogs, deleteLog, outdatedLogs, saveLogs, updateLog } from './logs';
 
 const base = { category: '', protein: 10, fat: 5, carbs: 20, calories: 165, servings: [] };
 
@@ -24,5 +24,21 @@ describe('дневник', () => {
     expect(total.fiberMissing).toBe(1);
     expect(await dayLogs(db, '2026-01-06')).toHaveLength(0);
     expect(parseBackup((await createBackup(db, 't')).text).tables.foodLogs).toHaveLength(2);
+  });
+
+  it('изменяет, удаляет и пересчитывает записи', async () => {
+    const db = new AppDb('logs-edit');
+    const food = await saveFood(db, { ...base, name: 'Батончик', servings: [{ id: 's', name: '1 шт', grams: 40 }] });
+    await addLog(db, { food, dayKey: '2026-01-05', mealType: 'lunch', amount: '2', serving: food.servings[0]! });
+    expect(await outdatedLogs(db, food)).toHaveLength(0);
+    const fixed = await saveFood(db, { ...base, name: 'Батончик', fiber: 5, servings: [{ id: 's', name: '1 шт', grams: 45 }] }, food.id);
+    await saveLogs(db, await outdatedLogs(db, fixed));
+    const [log] = await dayLogs(db, '2026-01-05');
+    expect([log!.grams, log!.snapshot.fiber, log!.version]).toEqual([90, 5, 2]);
+    await updateLog(db, log!, { mealType: 'dinner', amount: '100', serving: null });
+    const [changed] = await dayLogs(db, '2026-01-05');
+    expect([changed!.grams, changed!.mealType, changed!.servingName]).toEqual([100, 'dinner', null]);
+    await deleteLog(db, changed!);
+    expect(await dayLogs(db, '2026-01-05')).toHaveLength(0);
   });
 });

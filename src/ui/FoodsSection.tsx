@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
 import { deleteFood, findFoods } from '../db/foods';
-import type { Food } from '../db/types';
+import { outdatedLogs } from '../db/logs';
+import type { Food, FoodLog } from '../db/types';
+import { RecalcDialog } from './RecalcDialog';
 import { FoodForm } from './FoodForm';
 import { NutrientTable } from './NutrientTable';
 
-type View = { name: 'list' } | { name: 'card'; food: Food } | { name: 'form'; food?: Food };
+type View = { name: 'list' } | { name: 'card'; food: Food } | { name: 'form'; food?: Food } | { name: 'recalc'; food: Food; logs: FoodLog[] };
 
 export function FoodsSection({ active }: { active: boolean }) {
   const [view, setView] = useState<View>({ name: 'list' });
@@ -29,10 +31,19 @@ export function FoodsSection({ active }: { active: boolean }) {
   };
 
   if (view.name === 'form') {
-    return <FoodForm food={view.food} onDone={(saved) => {
+    const done = async (saved?: Food) => {
       const food = saved ?? view.food;
-      open(food ? { name: 'card', food } : { name: 'list' });
-    }} />;
+      if (!food) return open({ name: 'list' });
+      // После исправления продукта, который уже есть в дневнике, спрашиваем о пересчёте.
+      const logs = saved && view.food ? await outdatedLogs(db, saved) : [];
+      open(logs.length > 0 ? { name: 'recalc', food, logs } : { name: 'card', food });
+    };
+    return <FoodForm food={view.food} onDone={(saved) => void done(saved).catch(fail)} />;
+  }
+
+  if (view.name === 'recalc') {
+    const { food, logs } = view;
+    return <RecalcDialog logs={logs} onDone={() => open({ name: 'card', food })} />;
   }
 
   if (view.name === 'card') {

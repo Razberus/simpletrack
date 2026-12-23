@@ -161,3 +161,49 @@ tbody th {
 nav button {
   font-size: 1rem;
 }
+.days {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.days button {
+  width: 64px;
+  flex: none;
+  margin: 0;
+}
+.days input {
+  margin: 0;
+  flex: 1;
+}
+button:disabled {
+  opacity: 0.4;
+}
+tr.with-hint > * {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+td.hint {
+  text-align: left;
+  font-size: 1rem;
+  color: #555555;
+  padding-top: 2px;
+}
+td.hint.good {
+  color: #1b7f4b;
+}
+td.hint.near {
+  color: #8a5a00;
+}
+td.hint.over {
+  color: #b3261e;
+}
+.item .portion {
+  display: block;
+  color: #666666;
+}
+.check input[type='radio'] {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  margin: 0;
+}

@@ -41,3 +41,9 @@ export const timezoneOffsetNow = (): number => new Date().getTimezoneOffset();
 
 export const formatDay = (key: string): string =>
   new Date(`${key}T12:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'long', weekday: 'short' });
+
+export function shiftDay(key: string, days: number): string {
+  const date = new Date(`${key}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return toDayKey(date);
+}

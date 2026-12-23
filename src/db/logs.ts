@@ -16,7 +16,51 @@ export async function dayLogs(db: AppDb, dayKey: string): Promise<FoodLog[]> {
   return logs.sort((a, b) => a.createdAt - b.createdAt);
 }
 
-export function toGrams(amount: string, serving: Serving | null): { amount: number; grams: number } {
+/** Что нужно знать о выбранной порции. */
+export type Portion = Pick<Serving, 'name' | 'grams'>;
+
+const touch = (log: FoodLog, changes: Partial<FoodLog>): FoodLog =>
+  ({ ...log, ...changes, updatedAt: Date.now(), version: log.version + 1 });
+
+const copyOf = (f: Food): FoodLog['snapshot'] => ({
+  name: f.name, brand: f.brand, calories: f.calories, protein: f.protein, fat: f.fat, carbs: f.carbs, fiber: f.fiber,
+});
+
+export async function updateLog(
+  db: AppDb,
+  log: FoodLog,
+  input: { mealType: FoodLog['mealType']; amount: string; serving: Portion | null },
+): Promise<void> {
+  await db.foodLogs.put(touch(log, {
+    mealType: input.mealType,
+    servingName: input.serving?.name ?? null,
+    servingGrams: input.serving?.grams ?? null,
+    ...toGrams(input.amount, input.serving),
+  }));
+}
+
+export async function deleteLog(db: AppDb, log: FoodLog): Promise<void> {
+  await db.foodLogs.put(touch(log, { deletedAt: Date.now() }));
+}
+
+/** Записи продукта, которые изменятся при пересчёте по его новым цифрам. */
+export async function outdatedLogs(db: AppDb, food: Food): Promise<FoodLog[]> {
+  const logs = await db.foodLogs.filter((l) => l.foodId === food.id && l.deletedAt === null).toArray();
+  return logs.flatMap((log) => {
+    const serving = food.servings.find((s) => s.name === log.servingName);
+    const snapshot = copyOf(food);
+    const grams = serving ? log.amount * serving.grams : log.grams;
+    const same = grams === log.grams
+      && (Object.keys(snapshot) as (keyof typeof snapshot)[]).every((k) => snapshot[k] === log.snapshot[k]);
+    return same ? [] : [touch(log, { snapshot, grams, servingGrams: serving?.grams ?? log.servingGrams })];
+  });
+}
+
+export async function saveLogs(db: AppDb, logs: FoodLog[]): Promise<void> {
+  await db.foodLogs.bulkPut(logs);
+}
+
+export function toGrams(amount: string, serving: Portion | null): { amount: number; grams: number } {
   const value = parseNumber(amount, serving ? 'Количество порций' : 'Граммы', { min: 0.1, max: serving ? 100 : 5000 });
   return { amount: value, grams: serving ? value * serving.grams : value };
 }
@@ -34,10 +78,7 @@ export async function addLog(
     mealType: input.mealType,
     foodId: food.id,
     // Копия цифр продукта: изменение или удаление продукта не меняет дневник.
-    snapshot: {
-      name: food.name, brand: food.brand, calories: food.calories,
-      protein: food.protein, fat: food.fat, carbs: food.carbs, fiber: food.fiber,
-    },
+    snapshot: copyOf(food),
     servingName: serving?.name ?? null,
     servingGrams: serving?.grams ?? null,
     ...toGrams(input.amount, serving),
