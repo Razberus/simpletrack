@@ -16,3 +16,9 @@ export function formatDateTime(ms: number): string {
 }
 
 export const EXPORT_REMINDER_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Полных лет на день today. Оба дня в виде ГГГГ-ММ-ДД. */
+export function fullYears(birth: string, today: string): number {
+  const years = Number(today.slice(0, 4)) - Number(birth.slice(0, 4));
+  return today.slice(5) < birth.slice(5) ? years - 1 : years;
+}

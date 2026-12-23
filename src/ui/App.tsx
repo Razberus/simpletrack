@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { DataSection } from './DataSection';
+import { ProfileSection } from './ProfileSection';
 
 export function App() {
+  // Меняется после восстановления из файла, чтобы анкета перечиталась.
+  const [dataRevision, setDataRevision] = useState(0);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const {
@@ -48,7 +51,8 @@ export function App() {
           Обновить
         </button>
       )}
-      <DataSection />
+      <ProfileSection key={dataRevision} />
+      <DataSection onRestored={() => setDataRevision((n) => n + 1)} />
       <footer>Версия {__APP_VERSION__}</footer>
     </main>
   );

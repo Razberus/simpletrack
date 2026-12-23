@@ -21,7 +21,7 @@ async function loadInfo() {
   };
 }
 
-export function DataSection() {
+export function DataSection({ onRestored }: { onRestored: () => void }) {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof loadInfo>>>();
   const [persisted, setPersisted] = useState<boolean>();
   const [pending, setPending] = useState<Backup>();
@@ -80,6 +80,7 @@ export function DataSection() {
     run(async () => {
       await restoreBackup(db, backup);
       setPending(undefined);
+      onRestored();
       setMessage('Данные восстановлены из файла');
     });
 
