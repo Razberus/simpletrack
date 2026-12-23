@@ -36,19 +36,12 @@ section {
   width: 100%;
   max-width: 420px;
 }
-button, .button {
+section button, .warning button {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   margin-top: 12px;
-}
-.button {
-  box-sizing: border-box;
-  min-height: 48px;
-  border: 2px solid #1b7f4b;
-  border-radius: 12px;
-  color: #1b7f4b;
 }
 .warning {
   background: #fff1c2;
@@ -59,7 +52,7 @@ button, .button {
   margin-top: 16px;
   border-top: 1px solid #cccccc;
 }
-label:not(.button) {
+label {
   display: block;
   margin-top: 12px;
   text-align: left;
@@ -90,4 +83,7 @@ label.check {
 .big {
   font-size: 2rem;
   margin: 0;
+}
+input[hidden] {
+  display: none;
 }

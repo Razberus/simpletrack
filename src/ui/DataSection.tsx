@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createBackup, parseBackup, restoreBackup, type Backup } from '../db/backup';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
@@ -28,6 +28,7 @@ export function DataSection({ onRestored }: { onRestored: () => void }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [dbError, setDbError] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => setInfo(await loadInfo()), []);
   const fail = useCallback(async (error: unknown) => {
@@ -103,10 +104,10 @@ export function DataSection({ onRestored }: { onRestored: () => void }) {
       <button type="button" disabled={busy} onClick={() => void save()}>
         Сохранить в файл
       </button>
-      <label className="button">
+      <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
         Восстановить из файла
-        <input type="file" accept=".json,application/json" disabled={busy} onChange={pick} hidden />
-      </label>
+      </button>
+      <input ref={fileInput} type="file" accept=".json,application/json" onChange={pick} hidden />
       {pending && (
         <div className="confirm">
           <p>Файл от {formatDateTime(pending.exportedAt)}. Все данные в приложении будут заменены.</p>

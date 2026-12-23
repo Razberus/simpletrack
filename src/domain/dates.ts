@@ -22,3 +22,17 @@ export function fullYears(birth: string, today: string): number {
   const years = Number(today.slice(0, 4)) - Number(birth.slice(0, 4));
   return today.slice(5) < birth.slice(5) ? years - 1 : years;
 }
+
+/** Расставляет точки по мере набора: 15011996 → 15.01.1996. */
+export function maskDate(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('.');
+}
+
+export function dateToDayKey(text: string): string | null {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
+  const key = m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  return isDayKey(key) ? key : null;
+}
+
+export const dayKeyToDate = (key: string): string => key.split('-').reverse().join('.');

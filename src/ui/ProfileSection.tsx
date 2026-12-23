@@ -1,8 +1,9 @@
+import type { Nutrients } from '../db/types';
 import { useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
 import { getProfile, saveProfile, type ProfileData } from '../db/profile';
-import { fullYears, isDayKey, toDayKey } from '../domain/dates';
+import { dateToDayKey, dayKeyToDate, fullYears, maskDate, toDayKey } from '../domain/dates';
 import { AppError } from '../domain/errors';
 import { ACTIVITY, GOAL, calculateNorm, needsDoctorWarning } from '../domain/norm';
 import { parseNumber } from '../domain/numbers';
@@ -17,7 +18,7 @@ type Form = typeof empty;
 function toForm(p: ProfileData): Form {
   const m = p.manualNorm;
   return {
-    sex: p.sex, birthDate: p.birthDate, height: String(p.heightCm), weight: String(p.weightKg),
+    sex: p.sex, birthDate: dayKeyToDate(p.birthDate), height: String(p.heightCm), weight: String(p.weightKg),
     target: String(p.targetWeightKg), activity: p.activity, goal: p.goal,
     protein: String(p.macroPercent.protein), fat: String(p.macroPercent.fat), carbs: String(p.macroPercent.carbs),
     manual: m !== null,
@@ -26,14 +27,19 @@ function toForm(p: ProfileData): Form {
   };
 }
 
-function ageOf(birthDate: string): number {
-  if (!isDayKey(birthDate)) throw new AppError('BIRTH_DATE', 'Укажите дату рождения');
-  return parseNumber(fullYears(birthDate, toDayKey(new Date())), 'Возраст', { min: 18, max: 100 });
+function birthKey(text: string): string {
+  const key = dateToDayKey(text);
+  if (!key) throw new AppError('BIRTH_DATE', 'Укажите дату рождения в виде ДД.ММ.ГГГГ');
+  parseNumber(fullYears(key, toDayKey(new Date())), 'Возраст', { min: 18, max: 100 });
+  return key;
 }
 
 function fromForm(f: Form): ProfileData {
-  ageOf(f.birthDate);
+  const birthDate = birthKey(f.birthDate);
   const num = (v: string, field: string, min: number, max: number) => parseNumber(v, field, { min, max });
+  // При ручной норме поля процентов скрыты и берутся по умолчанию, если заполнены неверно.
+  const sum = Number(f.protein) + Number(f.fat) + Number(f.carbs);
+  if (f.manual && sum !== 100) f = { ...f, protein: empty.protein, fat: empty.fat, carbs: empty.carbs };
   const macroPercent = {
     protein: num(f.protein, 'Белки, %', 0, 100),
     fat: num(f.fat, 'Жиры, %', 0, 100),
@@ -44,7 +50,7 @@ function fromForm(f: Form): ProfileData {
   }
   return {
     sex: f.sex as ProfileData['sex'],
-    birthDate: f.birthDate,
+    birthDate,
     heightCm: num(f.height, 'Рост', 100, 250),
     weightKg: num(f.weight, 'Вес', 30, 300),
     targetWeightKg: num(f.target, 'Целевой вес', 30, 300),
@@ -66,15 +72,19 @@ export function ProfileSection() {
   const [form, setForm] = useState<Form>(empty);
   const [saved, setSaved] = useState<ProfileData>();
   const [message, setMessage] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const fail = async (error: unknown) => setMessage(await reportError(db, error, __APP_VERSION__));
 
   useEffect(() => {
     getProfile(db)
       .then((p) => {
-        if (!p) return;
-        setSaved(p);
-        setForm(toForm(p));
+        if (p) {
+          setSaved(p);
+          setForm(toForm(p));
+        }
+        setLoaded(true);
       })
       .catch(fail);
   }, []);
@@ -89,7 +99,10 @@ export function ProfileSection() {
       const data = fromForm(form);
       await saveProfile(db, data);
       setSaved(data);
+      setForm(toForm(data));
+      setEditing(false);
       setMessage('Анкета сохранена');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       // Ошибка ввода — не сбой программы, в журнал не пишем.
       if (error instanceof AppError) setMessage(error.message);
@@ -115,11 +128,22 @@ export function ProfileSection() {
     </label>
   );
 
-  let norm;
+  let norm: Nutrients | undefined;
   if (saved) {
     const age = fullYears(saved.birthDate, toDayKey(new Date()));
     norm = saved.manualNorm ?? calculateNorm({ ...saved, age });
   }
+
+  const share = (grams: number, kcalPerGram: number) =>
+    norm && norm.calories > 0 ? Math.round((grams * kcalPerGram * 100) / norm.calories) : 0;
+  const macroCalories = norm ? Math.round(norm.protein * 4 + norm.fat * 9 + norm.carbs * 4) : 0;
+  const showForm = loaded && (!saved || editing);
+
+  const edit = () => {
+    if (saved) setForm(toForm(saved));
+    setMessage('');
+    setEditing(true);
+  };
 
   return (
     <section>
@@ -127,23 +151,46 @@ export function ProfileSection() {
         <div className="norm">
           <h2>Норма на день{saved.manualNorm ? ' (задана вручную)' : ''}</h2>
           <p className="big">{norm.calories} ккал</p>
-          <p>Белки {norm.protein} г · Жиры {norm.fat} г · Углеводы {norm.carbs} г</p>
+          <p>
+            Белки {norm.protein} г ({share(norm.protein, 4)} %)<br />
+            Жиры {norm.fat} г ({share(norm.fat, 9)} %)<br />
+            Углеводы {norm.carbs} г ({share(norm.carbs, 4)} %)
+          </p>
+          {Math.abs(macroCalories - norm.calories) > norm.calories * 0.05 && (
+            <p className="warning">
+              По граммам БЖУ выходит {macroCalories} ккал, а норма {norm.calories} ккал.
+            </p>
+          )}
           {needsDoctorWarning(norm.calories, saved.sex) && (
             <p className="warning">Норма очень низкая. Обсудите её с врачом.</p>
           )}
         </div>
       )}
+      {!editing && <p role="status">{message}</p>}
+      {saved && !editing && (
+        <button type="button" onClick={edit}>Редактировать анкету</button>
+      )}
+      {showForm && (
+        <>
       <h2>Анкета</h2>
       {select('sex', 'Пол', [['male', 'Мужской'], ['female', 'Женский']])}
-      {input('birthDate', 'Дата рождения', 'date')}
+      <label>
+        Дата рождения
+        <input inputMode="numeric" placeholder="ДД.ММ.ГГГГ" value={form.birthDate}
+          onChange={(e) => set('birthDate', maskDate(e.target.value))} />
+      </label>
       {input('height', 'Рост, см')}
       {input('weight', 'Вес, кг')}
       {input('target', 'Целевой вес, кг')}
       {select('activity', 'Активность', Object.entries(ACTIVITY).map(([k, v]) => [k, v.label]))}
       {select('goal', 'Цель', Object.entries(GOAL).map(([k, v]) => [k, v.label]))}
-      {input('protein', 'Белки, %')}
-      {input('fat', 'Жиры, %')}
-      {input('carbs', 'Углеводы, %')}
+      {!form.manual && (
+        <>
+          {input('protein', 'Белки, %')}
+          {input('fat', 'Жиры, %')}
+          {input('carbs', 'Углеводы, %')}
+        </>
+      )}
       <label className="check">
         <input type="checkbox" checked={form.manual} onChange={(e) => set('manual', e.target.checked)} />
         Задать норму вручную
@@ -157,7 +204,12 @@ export function ProfileSection() {
         </>
       )}
       <button type="button" onClick={() => void save()}>Сохранить анкету</button>
+      {saved && (
+        <button type="button" onClick={() => { setEditing(false); setMessage(''); }}>Отмена</button>
+      )}
       <p role="status">{message}</p>
+        </>
+      )}
     </section>
   );
 }
