@@ -1,0 +1,63 @@
+import { isDayKey } from '../domain/dates';
+import { AppError } from '../domain/errors';
+import { parseNumber } from '../domain/numbers';
+
+type Check = (value: unknown, path: string) => void;
+
+const fail = (path: string): never => {
+  throw new AppError('IMPORT_INVALID', `Файл повреждён или изменён: ${path}`);
+};
+const str: Check = (v, p) => void (typeof v === 'string' || fail(p));
+const day: Check = (v, p) => void ((typeof v === 'string' && isDayKey(v)) || fail(p));
+const num = (min = 0, max = Number.MAX_SAFE_INTEGER): Check => (v, p) => {
+  if (typeof v !== 'number') fail(p);
+  parseNumber(v, p, { min, max });
+};
+const oneOf = (...list: string[]): Check => (v, p) => void (list.includes(v as string) || fail(p));
+const optional = (c: Check): Check => (v, p) => void (v === undefined || c(v, p));
+const nullable = (c: Check): Check => (v, p) => void (v === null || c(v, p));
+const obj = (shape: Record<string, Check>): Check => (v, p) => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) fail(p);
+  for (const [key, check] of Object.entries(shape)) check((v as Record<string, unknown>)[key], `${p}.${key}`);
+};
+export const list = (c: Check): Check => (v, p) => {
+  if (!Array.isArray(v)) fail(p);
+  (v as unknown[]).forEach((item, i) => c(item, `${p}[${i}]`));
+};
+
+const base = { id: str, userId: str, createdAt: num(), updatedAt: num(), deletedAt: nullable(num()), version: num(1) };
+const nutrients = { calories: num(0, 900), protein: num(0, 100), fat: num(0, 100), carbs: num(0, 100) };
+
+export const tableChecks: Record<string, Check> = {
+  profile: list(obj({
+    ...base,
+    sex: oneOf('male', 'female'),
+    birthDate: day,
+    heightCm: num(100, 250),
+    weightKg: num(30, 300),
+    targetWeightKg: num(30, 300),
+    activity: oneOf('min', 'light', 'medium', 'high', 'veryHigh'),
+    goal: oneOf('lose', 'keep', 'gain'),
+    macroPercent: obj({ protein: num(0, 100), fat: num(0, 100), carbs: num(0, 100) }),
+    // Ручная норма задаётся на день, поэтому пределы не «на 100 г».
+    manualNorm: nullable(obj({ calories: num(), protein: num(), fat: num(), carbs: num() })),
+  })),
+  foods: list(obj({
+    ...base, ...nutrients,
+    name: str, brand: optional(str), barcode: optional(str), category: str,
+    servings: list(obj({ id: str, name: str, grams: num() })),
+    origin: oneOf('base', 'own'), source: str, searchText: str,
+  })),
+  foodLogs: list(obj({
+    ...base,
+    dayKey: day,
+    timezoneOffset: num(-840, 720),
+    mealType: oneOf('breakfast', 'lunch', 'dinner', 'snack1', 'snack2'),
+    foodId: str,
+    snapshot: obj({ ...nutrients, name: str, brand: optional(str) }),
+    amount: num(), servingName: nullable(str), servingGrams: nullable(num()), grams: num(),
+  })),
+  weights: list(obj({ ...base, dayKey: day, weight: num(30, 300) })),
+  settings: list(obj({ ...base, key: str, value: (v, p) => void (typeof v === 'string' || num()(v, p)) })),
+  errorLog: list(obj({ id: str, time: num(), code: str, message: str, appVersion: str })),
+};

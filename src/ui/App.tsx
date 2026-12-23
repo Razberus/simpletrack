@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { DataSection } from './DataSection';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -47,6 +48,7 @@ export function App() {
           Обновить
         </button>
       )}
+      <DataSection />
       <footer>Версия {__APP_VERSION__}</footer>
     </main>
   );

@@ -32,3 +32,30 @@ footer {
   margin-top: auto;
   color: #666666;
 }
+section {
+  width: 100%;
+  max-width: 420px;
+}
+button, .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 12px;
+}
+.button {
+  box-sizing: border-box;
+  min-height: 48px;
+  border: 2px solid #1b7f4b;
+  border-radius: 12px;
+  color: #1b7f4b;
+}
+.warning {
+  background: #fff1c2;
+  padding: 12px;
+  border-radius: 12px;
+}
+.confirm {
+  margin-top: 16px;
+  border-top: 1px solid #cccccc;
+}
