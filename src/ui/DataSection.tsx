@@ -21,7 +21,7 @@ async function loadInfo() {
   };
 }
 
-export function DataSection({ onRestored }: { onRestored: () => void }) {
+export function DataSection({ active, onRestored }: { active: boolean; onRestored: () => void }) {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof loadInfo>>>();
   const [persisted, setPersisted] = useState<boolean>();
   const [pending, setPending] = useState<Backup>();
@@ -61,6 +61,11 @@ export function DataSection({ onRestored }: { onRestored: () => void }) {
       window.removeEventListener('unhandledrejection', onRejection);
     };
   }, [refresh, fail]);
+
+  // Счётчики обновляются при каждом открытии вкладки.
+  useEffect(() => {
+    if (active) refresh().catch(fail);
+  }, [active, refresh, fail]);
 
   const save = () =>
     run(async () => {

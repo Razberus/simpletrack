@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { DataSection } from './DataSection';
+import { FoodsSection } from './FoodsSection';
 import { ProfileSection } from './ProfileSection';
 
 export function App() {
   // Меняется после восстановления из файла, чтобы анкета перечиталась.
   const [dataRevision, setDataRevision] = useState(0);
+  const [tab, setTab] = useState<'foods' | 'data'>('foods');
   // Пока человек ничего не вводил, обновление ставится само.
   const typed = useRef(false);
   const {
@@ -52,8 +54,18 @@ export function App() {
           </button>
         </div>
       )}
-      <ProfileSection key={dataRevision} />
-      <DataSection onRestored={() => setDataRevision((n) => n + 1)} />
+      <nav>
+        <button type="button" className={tab === 'foods' ? 'active' : ''} onClick={() => setTab('foods')}>Продукты</button>
+        <button type="button" className={tab === 'data' ? 'active' : ''} onClick={() => setTab('data')}>Данные и профиль</button>
+      </nav>
+      {/* Вкладки только прячутся, чтобы введённое не пропадало. */}
+      <div className="tab" hidden={tab !== 'foods'}>
+        <FoodsSection key={dataRevision} />
+      </div>
+      <div className="tab" hidden={tab !== 'data'}>
+        <ProfileSection key={dataRevision} />
+        <DataSection active={tab === 'data'} onRestored={() => setDataRevision((n) => n + 1)} />
+      </div>
       <footer>Версия {__APP_VERSION__}</footer>
     </main>
   );
