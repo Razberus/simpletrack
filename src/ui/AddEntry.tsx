@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react';
+import { db } from '../db/db';
+import { reportError } from '../db/errorLog';
+import { findFoods } from '../db/foods';
+import { addLog, toGrams } from '../db/logs';
+import type { Food, FoodLog } from '../db/types';
+import { AppError } from '../domain/errors';
+import { one, scale } from '../domain/portion';
+import { FoodForm } from './FoodForm';
+import { NutrientTable } from './NutrientTable';
+
+interface Props { dayKey: string; mealType: FoodLog['mealType']; title: string; onDone: () => void }
+
+export function AddEntry({ dayKey, mealType, title, onDone }: Props) {
+  const [query, setQuery] = useState('');
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [food, setFood] = useState<Food>();
+  const [creating, setCreating] = useState(false);
+  const [servingId, setServingId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const fail = async (error: unknown) =>
+    setMessage(error instanceof AppError ? error.message : await reportError(db, error, __APP_VERSION__));
+
+  useEffect(() => {
+    findFoods(db, query).then(setFoods).catch(fail);
+  }, [query]);
+
+  const choose = (next: Food) => {
+    setFood(next);
+    setServingId(next.servings[0]?.id ?? '');
+    setAmount(next.servings[0] ? '1' : '');
+    setMessage('');
+    window.scrollTo({ top: 0 });
+  };
+
+  if (creating) {
+    return <FoodForm onDone={(saved) => { setCreating(false); if (saved) choose(saved); }} />;
+  }
+
+  if (!food) {
+    return (
+      <section>
+        <h2>{title}: что добавить?</h2>
+        <label>
+          Поиск
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        {foods.length === 0 && <p>Ничего не найдено</p>}
+        {foods.map((f) => (
+          <button type="button" key={f.id} className="item" onClick={() => choose(f)}>
+            <span>{f.name}{f.brand ? ` · ${f.brand}` : ''}</span>
+            <small>{f.calories} ккал</small>
+          </button>
+        ))}
+        <button type="button" onClick={() => setCreating(true)}>Создать новый продукт</button>
+        <button type="button" className="secondary" onClick={onDone}>Отмена</button>
+        <p role="status">{message}</p>
+      </section>
+    );
+  }
+
+  const serving = food.servings.find((s) => s.id === servingId) ?? null;
+  let preview;
+  try {
+    preview = scale(food, toGrams(amount, serving).grams);
+  } catch {
+    // Количество ещё не введено.
+  }
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await addLog(db, { food, dayKey, mealType, amount, serving });
+      onDone();
+    } catch (error) {
+      await fail(error);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section>
+      <h2>{food.name}</h2>
+      <p>{title}</p>
+      {food.servings.length > 0 && (
+        <label>
+          Чем измеряем
+          <select value={servingId} onChange={(e) => { setServingId(e.target.value); setAmount(e.target.value ? '1' : ''); }}>
+            {food.servings.map((s) => <option key={s.id} value={s.id}>{s.name} ({one(s.grams)} г)</option>)}
+            <option value="">Граммы</option>
+          </select>
+        </label>
+      )}
+      <label>
+        {serving ? 'Сколько порций' : 'Сколько граммов'}
+        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </label>
+      {preview && <NutrientTable head="В вашей порции" values={preview} missing={food.fiber === undefined} />}
+      <p role="status">{message}</p>
+      <button type="button" disabled={busy} onClick={() => void save()}>Добавить в дневник</button>
+      <button type="button" className="secondary" onClick={() => setFood(undefined)}>Другой продукт</button>
+    </section>
+  );
+}

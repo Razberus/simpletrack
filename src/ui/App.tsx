@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { DataSection } from './DataSection';
+import { DiarySection } from './DiarySection';
 import { FoodsSection } from './FoodsSection';
 import { ProfileSection } from './ProfileSection';
 
 export function App() {
   // Меняется после восстановления из файла, чтобы анкета перечиталась.
   const [dataRevision, setDataRevision] = useState(0);
-  const [tab, setTab] = useState<'foods' | 'data'>('foods');
+  const [tab, setTab] = useState<'diary' | 'foods' | 'data'>('diary');
   // Пока человек ничего не вводил, обновление ставится само.
   const typed = useRef(false);
   const {
@@ -55,12 +56,16 @@ export function App() {
         </div>
       )}
       <nav>
+        <button type="button" className={tab === 'diary' ? 'active' : ''} onClick={() => setTab('diary')}>Дневник</button>
         <button type="button" className={tab === 'foods' ? 'active' : ''} onClick={() => setTab('foods')}>Продукты</button>
         <button type="button" className={tab === 'data' ? 'active' : ''} onClick={() => setTab('data')}>Данные и профиль</button>
       </nav>
       {/* Вкладки только прячутся, чтобы введённое не пропадало. */}
+      <div className="tab" hidden={tab !== 'diary'}>
+        <DiarySection key={dataRevision} active={tab === 'diary'} />
+      </div>
       <div className="tab" hidden={tab !== 'foods'}>
-        <FoodsSection key={dataRevision} />
+        <FoodsSection key={dataRevision} active={tab === 'foods'} />
       </div>
       <div className="tab" hidden={tab !== 'data'}>
         <ProfileSection key={dataRevision} />

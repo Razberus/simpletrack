@@ -129,3 +129,35 @@ section button.item {
 footer {
   padding-top: 24px;
 }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+th, td {
+  padding: 8px 4px;
+  border-bottom: 1px solid #dddddd;
+  text-align: right;
+}
+tbody th {
+  text-align: left;
+  font-weight: normal;
+}
+.meal {
+  margin-top: 24px;
+}
+.entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  border-bottom: 1px solid #dddddd;
+  padding-bottom: 8px;
+}
+.entry small {
+  display: block;
+  color: #666666;
+}
+nav button {
+  font-size: 1rem;
+}

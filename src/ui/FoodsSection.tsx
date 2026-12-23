@@ -4,10 +4,11 @@ import { reportError } from '../db/errorLog';
 import { deleteFood, findFoods } from '../db/foods';
 import type { Food } from '../db/types';
 import { FoodForm } from './FoodForm';
+import { NutrientTable } from './NutrientTable';
 
 type View = { name: 'list' } | { name: 'card'; food: Food } | { name: 'form'; food?: Food };
 
-export function FoodsSection() {
+export function FoodsSection({ active }: { active: boolean }) {
   const [view, setView] = useState<View>({ name: 'list' });
   const [query, setQuery] = useState('');
   const [foods, setFoods] = useState<Food[]>([]);
@@ -18,7 +19,7 @@ export function FoodsSection() {
 
   useEffect(() => {
     findFoods(db, query).then(setFoods).catch(fail);
-  }, [query, view, fail]);
+  }, [query, view, active, fail]);
 
   const open = (next: View) => {
     setView(next);
@@ -41,8 +42,7 @@ export function FoodsSection() {
       <section>
         <h2>{food.name}</h2>
         <p>{food.brand}</p>
-        <p className="big">{food.calories} ккал</p>
-        <p>на 100 г<br />Белки {food.protein} г · Жиры {food.fat} г · Углеводы {food.carbs} г<br />Клетчатка: {food.fiber === undefined ? 'не указана' : `${food.fiber} г`}</p>
+        <NutrientTable head="на 100 г" values={food} />
         {food.servings.map((s) => <p key={s.id}>{s.name} — {s.grams} г</p>)}
         {food.barcode && <p>Штрих-код: {food.barcode}</p>}
         {food.origin === 'own' && (

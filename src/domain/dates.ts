@@ -36,3 +36,8 @@ export function dateToDayKey(text: string): string | null {
 }
 
 export const dayKeyToDate = (key: string): string => key.split('-').reverse().join('.');
+
+export const timezoneOffsetNow = (): number => new Date().getTimezoneOffset();
+
+export const formatDay = (key: string): string =>
+  new Date(`${key}T12:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'long', weekday: 'short' });
