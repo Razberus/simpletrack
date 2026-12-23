@@ -35,3 +35,14 @@ export function calculateNorm(p: NormInput): Nutrients & { bmr: number; tdee: nu
 
 export const needsDoctorWarning = (calories: number, sex: Profile['sex']): boolean =>
   calories < (sex === 'male' ? 1500 : 1200);
+
+/** Желаемый вес должен соответствовать цели; при поддержании он на расчёт не влияет. */
+export function goalConflict(goal: Profile['goal'], weight: number, target: number): string | null {
+  if (goal === 'lose' && target >= weight) {
+    return 'Для похудения желаемый вес должен быть меньше текущего. Исправьте вес или выберите «Поддержание».';
+  }
+  if (goal === 'gain' && target <= weight) {
+    return 'Для набора желаемый вес должен быть больше текущего. Исправьте вес или выберите «Поддержание».';
+  }
+  return null;
+}

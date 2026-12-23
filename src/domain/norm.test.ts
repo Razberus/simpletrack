@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fullYears } from './dates';
-import { calculateNorm, needsDoctorWarning, type NormInput } from './norm';
+import { calculateNorm, goalConflict, needsDoctorWarning, type NormInput } from './norm';
 
 type Row = [NormInput['sex'], number, number, number, NormInput['activity'], NormInput['goal'], number[]];
 
@@ -22,6 +22,12 @@ describe('норма', () => {
   it.each(rows)('%s %i лет, %i см, %i кг, %s, %s', (sex, age, heightCm, weightKg, activity, goal, expected) => {
     const r = calculateNorm({ sex, age, heightCm, weightKg, activity, goal, macroPercent: { protein: 25, fat: 30, carbs: 45 } });
     expect([Math.round(r.bmr), Math.round(r.tdee), r.calories, r.protein, r.fat, r.carbs]).toEqual(expected);
+  });
+  it('проверяет соответствие цели и веса', () => {
+    expect(goalConflict('gain', 80, 75)).toContain('набора');
+    expect(goalConflict('lose', 80, 80)).toContain('похудения');
+    expect(goalConflict('lose', 80, 75)).toBeNull();
+    expect(goalConflict('keep', 80, 60)).toBeNull();
   });
   it('считает полные годы', () => {
     expect(fullYears('1996-12-23', '2026-12-23')).toBe(30);

@@ -6,7 +6,7 @@ import { syncNorm } from '../db/norms';
 import { getProfile, saveProfile, type ProfileData } from '../db/profile';
 import { dateToDayKey, dayKeyToDate, fullYears, maskDate, toDayKey } from '../domain/dates';
 import { AppError } from '../domain/errors';
-import { ACTIVITY, GOAL, calculateNorm, needsDoctorWarning } from '../domain/norm';
+import { ACTIVITY, GOAL, calculateNorm, goalConflict, needsDoctorWarning } from '../domain/norm';
 import { parseNumber } from '../domain/numbers';
 
 const empty = {
@@ -49,12 +49,16 @@ function fromForm(f: Form): ProfileData {
   if (Math.abs(macroPercent.protein + macroPercent.fat + macroPercent.carbs - 100) > 0.001) {
     throw new AppError('MACRO_SUM', 'Проценты белков, жиров и углеводов должны в сумме давать 100');
   }
+  const weightKg = num(f.weight, 'Вес', 30, 300);
+  const targetWeightKg = num(f.target, 'Целевой вес', 30, 300);
+  const conflict = goalConflict(f.goal as ProfileData['goal'], weightKg, targetWeightKg);
+  if (conflict) throw new AppError('GOAL_WEIGHT', conflict);
   return {
     sex: f.sex as ProfileData['sex'],
     birthDate,
     heightCm: num(f.height, 'Рост', 100, 250),
-    weightKg: num(f.weight, 'Вес', 30, 300),
-    targetWeightKg: num(f.target, 'Целевой вес', 30, 300),
+    weightKg,
+    targetWeightKg,
     activity: f.activity as ProfileData['activity'],
     goal: f.goal as ProfileData['goal'],
     macroPercent,

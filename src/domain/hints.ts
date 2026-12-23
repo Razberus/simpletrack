@@ -2,8 +2,8 @@ import type { Profile } from '../db/types';
 import { one } from './portion';
 
 export type Metric = 'calories' | 'protein' | 'fat' | 'carbs' | 'fiber';
-/** Ориентир ВОЗ для взрослых: не меньше 25 г клетчатки в день. */
-export const FIBER_NORM = 25;
+/** 14 г клетчатки на 1000 ккал, но не меньше 25 г (ориентир ВОЗ для взрослых). */
+export const fiberNorm = (calories: number): number => Math.max(25, Math.round((calories * 14) / 1000));
 export interface Hint { text: string; tone: 'normal' | 'good' | 'near' | 'over' }
 
 /** Подсказка по показателю: что с ним делать и где он сейчас. «Близко» — с 90 % нормы. */
