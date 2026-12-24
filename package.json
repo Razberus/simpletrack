@@ -1,14 +1,14 @@
 {
   "name": "simpletrack",
   "private": true,
-  "version": "0.6.4",
+  "version": "0.6.5",
   "type": "module",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "dev": "vite",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

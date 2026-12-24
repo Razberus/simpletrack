@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { createBackup, parseBackup, restoreBackup, type Backup } from '../db/backup';
+import { createBackup, markExported, parseBackup, restoreBackup, type Backup } from '../db/backup';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
 import { getSetting, setSetting } from '../db/settings';
@@ -71,6 +71,7 @@ export function DataSection({ active, onRestored }: { active: boolean; onRestore
     run(async () => {
       const file = await createBackup(db, __APP_VERSION__);
       saveTextFile(file.name, file.text);
+      await markExported(db, file.exportedAt);
       setMessage(`Файл ${file.name} отправлен в «Загрузки»`);
     });
 

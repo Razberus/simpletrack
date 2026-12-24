@@ -11,7 +11,11 @@ const str: Check = (v, p) => void (typeof v === 'string' || fail(p));
 const day: Check = (v, p) => void ((typeof v === 'string' && isDayKey(v)) || fail(p));
 const num = (min = 0, max = Number.MAX_SAFE_INTEGER): Check => (v, p) => {
   if (typeof v !== 'number') fail(p);
-  parseNumber(v, p, { min, max });
+  try {
+    parseNumber(v, p, { min, max });
+  } catch {
+    fail(p);
+  }
 };
 const oneOf = (...list: string[]): Check => (v, p) => void (list.includes(v as string) || fail(p));
 const optional = (c: Check): Check => (v, p) => void (v === undefined || c(v, p));
@@ -45,7 +49,7 @@ export const tableChecks: Record<string, Check> = {
   foods: list(obj({
     ...base, ...nutrients,
     name: str, fiber: optional(num(0, 100)), brand: optional(str), barcode: optional(str), category: str,
-    servings: list(obj({ id: str, name: str, grams: num() })),
+    servings: list(obj({ id: str, name: str, grams: num(0.1, 5000) })),
     origin: oneOf('base', 'own'), source: str, searchText: str,
   })),
   foodLogs: list(obj({
@@ -69,3 +73,26 @@ export const tableChecks: Record<string, Check> = {
   settings: list(obj({ ...base, key: str, value: (v, p) => void (typeof v === 'string' || num()(v, p)) })),
   errorLog: list(obj({ id: str, time: num(), code: str, message: str, appVersion: str })),
 };
+
+type Composition = { protein: number; fat: number; carbs: number; fiber?: number };
+type Checked = { deletedAt: number | null };
+
+const overweight = (n: Composition): boolean => n.protein + n.fat + n.carbs + (n.fiber ?? 0) > 100.0001;
+
+/** Правила, связывающие несколько полей или записей. Вызывается после проверки типов. */
+export function checkIntegrity(tables: Record<string, unknown[]>): void {
+  const profiles = tables.profile as Checked[];
+  if (profiles.filter((p) => p.deletedAt === null).length > 1) fail('несколько анкет');
+
+  const barcodes = new Set<string>();
+  for (const food of tables.foods as (Composition & Checked & { name: string; barcode?: string })[]) {
+    if (overweight(food)) fail(`у продукта «${food.name}» состав больше 100 г`);
+    if (food.deletedAt !== null || !food.barcode) continue;
+    if (barcodes.has(food.barcode)) fail(`два продукта со штрих-кодом ${food.barcode}`);
+    barcodes.add(food.barcode);
+  }
+
+  for (const log of tables.foodLogs as { snapshot: Composition & { name: string } }[]) {
+    if (overweight(log.snapshot)) fail(`в дневнике у «${log.snapshot.name}» состав больше 100 г`);
+  }
+}
