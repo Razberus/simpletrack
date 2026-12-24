@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
-import { MEALS, dayLogs } from '../db/logs';
+import { MEALS, dayLogs, mealGroup } from '../db/logs';
 import { listNorms, normFor, syncNorm } from '../db/norms';
 import type { DayNorm, FoodLog } from '../db/types';
 import { formatDay, shiftDay, toDayKey } from '../domain/dates';
 import { ACTIVITY, GOAL } from '../domain/norm';
 import { one, scale, sumLogs } from '../domain/portion';
+import type { Draft } from '../platform/drafts';
 import { readSession, writeSession } from '../platform/session';
 import { AddEntry } from './AddEntry';
 import { EditEntry } from './EditEntry';
 import { NutrientTable } from './NutrientTable';
 
-export function DiarySection({ active }: { active: boolean }) {
+export function DiarySection({ active, resume }: { active: boolean; resume?: Draft }) {
+  const [draft, setDraft] = useState<Draft>();
   // Пустой выбор означает «сегодня».
   const [picked, setPicked] = useState(() => readSession('diaryDay'));
   const [today, setToday] = useState(() => toDayKey(new Date()));
@@ -43,9 +45,36 @@ export function DiarySection({ active }: { active: boolean }) {
     return () => document.removeEventListener('visibilitychange', onShow);
   }, [active, load]);
 
+
+
+  const pick = (key: string | undefined) => {
+    writeSession('diaryDay', key);
+    setPicked(key);
+  };
+  const go = (key: string) => pick(key >= today ? undefined : key);
+
+  useEffect(() => {
+    if (resume?.kind === 'add') {
+      const meal = MEALS.find((m) => m[0] === resume.mealType);
+      if (!meal || !resume.dayKey) return;
+      go(resume.dayKey);
+      setDraft(resume);
+      setAdding(meal);
+    }
+    if (resume?.kind === 'edit') {
+      void db.foodLogs.get(resume.logId ?? '').then((log) => {
+        if (!log || log.deletedAt !== null) return;
+        go(log.dayKey);
+        setDraft(resume);
+        setEditing(log);
+      });
+    }
+  }, [resume]);
+
   if (adding) {
     return (
-      <AddEntry dayKey={day} mealType={adding[0]} title={adding[1]} onDone={() => {
+      <AddEntry dayKey={day} mealType={adding[0]} title={`${adding[1]}, ${formatDay(day)}`} draft={draft} onDone={() => {
+        setDraft(undefined);
         setAdding(undefined);
         window.scrollTo({ top: 0 });
         void load();
@@ -55,7 +84,8 @@ export function DiarySection({ active }: { active: boolean }) {
 
   if (editing) {
     return (
-      <EditEntry log={editing} onDone={() => {
+      <EditEntry log={editing} draft={draft} onDone={() => {
+        setDraft(undefined);
         setEditing(undefined);
         window.scrollTo({ top: 0 });
         void load();
@@ -64,11 +94,6 @@ export function DiarySection({ active }: { active: boolean }) {
   }
 
   const total = sumLogs(logs);
-  const pick = (key: string | undefined) => {
-    writeSession('diaryDay', key);
-    setPicked(key);
-  };
-  const go = (key: string) => pick(key >= today ? undefined : key);
 
   return (
     <section>
@@ -91,7 +116,7 @@ export function DiarySection({ active }: { active: boolean }) {
       )}
       {!norm && <p>Заполните анкету во вкладке «Данные и профиль», чтобы видеть норму.</p>}
       {MEALS.map((meal) => {
-        const own = logs.filter((l) => l.mealType === meal[0]);
+        const own = logs.filter((l) => mealGroup(l.mealType) === meal[0]);
         return (
           <div key={meal[0]} className="meal">
             <h3>{meal[1]}{own.length > 0 && ` — ${Math.round(sumLogs(own).calories)} ккал`}</h3>

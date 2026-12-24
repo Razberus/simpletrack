@@ -42,7 +42,7 @@ export function App() {
       </nav>
       {/* Вкладки только прячутся, чтобы введённое не пропадало. */}
       <div className="tab" hidden={tab !== 'diary'}>
-        <DiarySection key={dataRevision} active={tab === 'diary'} />
+        <DiarySection key={dataRevision} active={tab === 'diary'} resume={resume} />
       </div>
       <div className="tab" hidden={tab !== 'foods'}>
         <FoodsSection key={dataRevision} active={tab === 'foods'} resume={resume} />
@@ -59,8 +59,8 @@ export function App() {
         </Dialog>
       )}
       {left && (
-        <Dialog title={left.kind === 'profile' ? 'Анкета изменена, но не сохранена' : 'Продукт не сохранён'}>
-          <button type="button" onClick={() => { setResume(left); show(left.kind === 'profile' ? 'data' : 'foods'); setLeft(undefined); }}>
+        <Dialog title={{ profile: 'Анкета изменена, но не сохранена', food: 'Продукт не сохранён', add: 'Запись в дневник не добавлена', edit: 'Запись в дневнике изменена, но не сохранена' }[left.kind]}>
+          <button type="button" onClick={() => { setResume(left); show(({ profile: 'data', food: 'foods', add: 'diary', edit: 'diary' } as const)[left.kind]); setLeft(undefined); }}>
             Продолжить редактирование
           </button>
           <button type="button" className="secondary" onClick={() => { writeDraft(null); setLeft(undefined); }}>

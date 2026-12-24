@@ -4,7 +4,7 @@ import { sumLogs } from '../domain/portion';
 import { createBackup, parseBackup } from './backup';
 import { AppDb } from './db';
 import { deleteFood, saveFood } from './foods';
-import { addLog, dayLogs, deleteLog, outdatedLogs, saveLogs, updateLog } from './logs';
+import { addLog, dayLogs, deleteLog, mealGroup, outdatedLogs, saveLogs, updateLog } from './logs';
 
 const base = { category: '', protein: 10, fat: 5, carbs: 20, calories: 165, servings: [] };
 
@@ -24,6 +24,10 @@ describe('дневник', () => {
     expect(total.fiberMissing).toBe(1);
     expect(await dayLogs(db, '2026-01-06')).toHaveLength(0);
     expect(parseBackup((await createBackup(db, 't')).text).tables.foodLogs).toHaveLength(2);
+  });
+
+  it('старый второй перекус попадает в общий', () => {
+    expect([mealGroup('snack2'), mealGroup('lunch')]).toEqual(['snack1', 'lunch']);
   });
 
   it('изменяет, удаляет и пересчитывает записи', async () => {

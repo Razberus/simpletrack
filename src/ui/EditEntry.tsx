@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
-import { MEALS, deleteLog, toGrams, updateLog, type Portion } from '../db/logs';
+import { MEALS, deleteLog, mealGroup, toGrams, updateLog, type Portion } from '../db/logs';
 import type { FoodLog } from '../db/types';
 import { AppError } from '../domain/errors';
 import { one, scale } from '../domain/portion';
+import type { Draft } from '../platform/drafts';
+import { useUnsaved } from './unsaved';
 import { NutrientTable } from './NutrientTable';
 
-export function EditEntry({ log, onDone }: { log: FoodLog; onDone: () => void }) {
+interface Props { log: FoodLog; draft?: Draft; onDone: () => void }
+
+export function EditEntry({ log, draft, onDone }: Props) {
   const saved: Portion | null = log.servingName && log.servingGrams ? { name: log.servingName, grams: log.servingGrams } : null;
   const [portions, setPortions] = useState<Portion[]>(saved ? [saved] : []);
-  const [unit, setUnit] = useState(saved?.name ?? '');
-  const [amount, setAmount] = useState(String(log.amount));
-  const [meal, setMeal] = useState(log.mealType);
+  const initial = { unit: saved?.name ?? '', amount: String(log.amount), meal: mealGroup(log.mealType) };
+  const [restored] = useState(() => (draft?.kind === 'edit' && draft.logId === log.id ? (draft.form as typeof initial) : initial));
+  const [unit, setUnit] = useState(restored.unit);
+  const [amount, setAmount] = useState(restored.amount);
+  const [meal, setMeal] = useState(restored.meal);
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -33,6 +39,20 @@ export function EditEntry({ log, onDone }: { log: FoodLog; onDone: () => void })
   } catch {
     // Количество введено не до конца.
   }
+
+  const save = async (): Promise<boolean> => {
+    try {
+      await updateLog(db, log, { mealType: meal, amount, serving });
+      onDone();
+      return true;
+    } catch (error) {
+      await fail(error);
+      return false;
+    }
+  };
+
+  const dirty = unit !== initial.unit || amount !== initial.amount || meal !== initial.meal;
+  useUnsaved(dirty ? { kind: 'edit', logId: log.id, form: { unit, amount, meal } } : null, { save, discard: onDone });
 
   return (
     <section>
@@ -58,7 +78,7 @@ export function EditEntry({ log, onDone }: { log: FoodLog; onDone: () => void })
       </label>
       {preview && <NutrientTable head="В вашей порции" values={preview} missing={log.snapshot.fiber === undefined} />}
       <p role="status">{message}</p>
-      <button type="button" onClick={() => void updateLog(db, log, { mealType: meal, amount, serving }).then(onDone).catch(fail)}>
+      <button type="button" onClick={() => void save()}>
         Сохранить изменения
       </button>
       {confirm ? (

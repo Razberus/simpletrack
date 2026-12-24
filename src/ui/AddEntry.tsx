@@ -6,12 +6,14 @@ import { addLog, toGrams } from '../db/logs';
 import type { Food, FoodLog } from '../db/types';
 import { AppError } from '../domain/errors';
 import { one, scale } from '../domain/portion';
+import type { Draft } from '../platform/drafts';
+import { useUnsaved } from './unsaved';
 import { FoodForm } from './FoodForm';
 import { NutrientTable } from './NutrientTable';
 
-interface Props { dayKey: string; mealType: FoodLog['mealType']; title: string; onDone: () => void }
+interface Props { dayKey: string; mealType: FoodLog['mealType']; title: string; draft?: Draft; onDone: () => void }
 
-export function AddEntry({ dayKey, mealType, title, onDone }: Props) {
+export function AddEntry({ dayKey, mealType, title, draft, onDone }: Props) {
   const [query, setQuery] = useState('');
   const [foods, setFoods] = useState<Food[]>([]);
   const [food, setFood] = useState<Food>();
@@ -27,6 +29,34 @@ export function AddEntry({ dayKey, mealType, title, onDone }: Props) {
   useEffect(() => {
     findFoods(db, query).then(setFoods).catch(fail);
   }, [query]);
+
+  // Восстановление незаконченной записи.
+  useEffect(() => {
+    if (draft?.kind !== 'add') return;
+    const values = draft.form as { servingId: string; amount: string };
+    db.foods.get(draft.foodId ?? '').then((found) => {
+      if (!found) return;
+      setFood(found);
+      setServingId(values.servingId);
+      setAmount(values.amount);
+    }).catch(fail);
+  }, [draft]);
+
+  const save = async (): Promise<boolean> => {
+    if (!food) return false;
+    setBusy(true);
+    try {
+      await addLog(db, { food, dayKey, mealType, amount, serving: food.servings.find((s) => s.id === servingId) ?? null });
+      onDone();
+      return true;
+    } catch (error) {
+      await fail(error);
+      setBusy(false);
+      return false;
+    }
+  };
+
+  useUnsaved(food ? { kind: 'add', dayKey, mealType, foodId: food.id, form: { servingId, amount } } : null, { save, discard: onDone });
 
   const choose = (next: Food) => {
     setFood(next);
@@ -69,17 +99,6 @@ export function AddEntry({ dayKey, mealType, title, onDone }: Props) {
   } catch {
     // Количество ещё не введено.
   }
-
-  const save = async () => {
-    setBusy(true);
-    try {
-      await addLog(db, { food, dayKey, mealType, amount, serving });
-      onDone();
-    } catch (error) {
-      await fail(error);
-      setBusy(false);
-    }
-  };
 
   return (
     <section>

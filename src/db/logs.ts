@@ -5,11 +5,13 @@ import type { Food, FoodLog, Serving } from './types';
 
 export const MEALS: [FoodLog['mealType'], string][] = [
   ['breakfast', 'Завтрак'],
-  ['snack1', 'Перекус 1'],
   ['lunch', 'Обед'],
-  ['snack2', 'Перекус 2'],
   ['dinner', 'Ужин'],
+  ['snack1', 'Перекус'],
 ];
+
+/** Второй перекус убран: его прежние записи показываются в общем перекусе. */
+export const mealGroup = (meal: FoodLog['mealType']): FoodLog['mealType'] => (meal === 'snack2' ? 'snack1' : meal);
 
 export async function dayLogs(db: AppDb, dayKey: string): Promise<FoodLog[]> {
   const logs = await db.foodLogs.where('dayKey').equals(dayKey).filter((l) => l.deletedAt === null).toArray();
