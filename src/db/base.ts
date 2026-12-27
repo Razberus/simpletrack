@@ -1,12 +1,13 @@
-import { BASE_FOODS, type BaseRow } from '../domain/baseFoods';
+import { BASE_FOODS, BASE_SERVINGS, type BaseRow } from '../domain/baseFoods';
 import { searchText } from '../domain/search';
 import type { AppDb } from './db';
 import type { Food } from './types';
 
 const fields = (f: Food): string =>
-  JSON.stringify([f.name, f.category, f.calories, f.protein, f.fat, f.carbs, f.fiber ?? null, f.source, f.deletedAt]);
+  JSON.stringify([f.name, f.category, f.calories, f.protein, f.fat, f.carbs, f.fiber ?? null, f.source, f.deletedAt, f.servings]);
 
 function toFood([id, name, category, calories, protein, fat, carbs, fiber, source]: BaseRow, old: Food | undefined, now: number): Food {
+  const piece = BASE_SERVINGS[id];
   return {
     id,
     userId: 'local',
@@ -21,9 +22,9 @@ function toFood([id, name, category, calories, protein, fat, carbs, fiber, sourc
     fat,
     carbs,
     ...(fiber === null ? {} : { fiber }),
-    servings: old?.servings ?? [],
+    servings: piece ? [{ id: `${id}-piece`, ...piece }] : [],
     origin: 'base',
-    source,
+    source: piece ? `${source}. Вес штуки средний: ГОСТ 31654-2012, скорлупа 12 %` : source,
     searchText: searchText(name, undefined, category),
   };
 }

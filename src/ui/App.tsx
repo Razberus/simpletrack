@@ -7,9 +7,10 @@ import { DataSection } from './DataSection';
 import { DiarySection } from './DiarySection';
 import { FoodsSection } from './FoodsSection';
 import { ProfileSection } from './ProfileSection';
+import { StatsSection } from './StatsSection';
 import { Updates } from './Updates';
 
-type Tab = 'diary' | 'foods' | 'data';
+type Tab = 'diary' | 'foods' | 'stats' | 'data';
 
 export function App() {
   // Меняется после восстановления из файла, чтобы анкета перечиталась.
@@ -38,6 +39,7 @@ export function App() {
       <nav>
         <button type="button" className={tab === 'diary' ? 'active' : ''} onClick={() => go('diary')}>Дневник</button>
         <button type="button" className={tab === 'foods' ? 'active' : ''} onClick={() => go('foods')}>Продукты</button>
+        <button type="button" className={tab === 'stats' ? 'active' : ''} onClick={() => go('stats')}>Статистика</button>
         <button type="button" className={tab === 'data' ? 'active' : ''} onClick={() => go('data')}>Данные и профиль</button>
       </nav>
       {/* Вкладки только прячутся, чтобы введённое не пропадало. */}
@@ -46,6 +48,9 @@ export function App() {
       </div>
       <div className="tab" hidden={tab !== 'foods'}>
         <FoodsSection key={dataRevision} active={tab === 'foods'} resume={resume} />
+      </div>
+      <div className="tab" hidden={tab !== 'stats'}>
+        <StatsSection key={dataRevision} active={tab === 'stats'} />
       </div>
       <div className="tab" hidden={tab !== 'data'}>
         <ProfileSection key={dataRevision} resume={resume} />

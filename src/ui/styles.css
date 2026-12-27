@@ -257,3 +257,14 @@ button.update {
 main {
   position: relative;
 }
+
+nav { flex-wrap: wrap; }
+nav button { flex: 1 1 40%; }
+.day { margin: 0 0 12px; }
+.bar { height: 10px; background: #e5e7eb; border-radius: 5px; }
+.bar span { display: block; height: 100%; border-radius: 5px; background: #2e7d32; }
+.bar span.over { background: #c62828; }
+.chart { width: 100%; }
+.chart polyline { fill: none; stroke: #2e7d32; stroke-width: 2; }
+.chart circle { fill: #2e7d32; }
+.weight { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
