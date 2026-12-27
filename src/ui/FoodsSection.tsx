@@ -64,6 +64,7 @@ export function FoodsSection({ active, resume }: { active: boolean; resume?: Dra
         <NutrientTable head="на 100 г" values={food} />
         {food.servings.map((s) => <p key={s.id}>{s.name} — {s.grams} г</p>)}
         {food.barcode && <p>Штрих-код: {food.barcode}</p>}
+        <p><small>Источник: {food.source}</small></p>
         {food.origin === 'own' && (
           <>
             <button type="button" onClick={() => open({ name: 'form', food })}>Изменить</button>

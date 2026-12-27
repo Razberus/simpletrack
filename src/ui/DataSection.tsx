@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { syncBaseFoods } from '../db/base';
 import { createBackup, markExported, parseBackup, restoreBackup, type Backup } from '../db/backup';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
@@ -86,6 +87,8 @@ export function DataSection({ active, onRestored }: { active: boolean; onRestore
   const restore = (backup: Backup) =>
     run(async () => {
       await restoreBackup(db, backup);
+      // В старом файле может не быть стартовой базы или она может быть прежней.
+      await syncBaseFoods(db);
       setPending(undefined);
       onRestored();
       setMessage('Данные восстановлены из файла');
