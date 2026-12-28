@@ -35,3 +35,6 @@ export async function deleteFood(db: AppDb, food: Food): Promise<void> {
   const now = Date.now();
   await db.foods.update(food.id, { deletedAt: now, updatedAt: now, version: food.version + 1 });
 }
+
+export const findByBarcode = (db: AppDb, barcode: string): Promise<Food | undefined> =>
+  db.foods.filter((f) => f.deletedAt === null && f.barcode === barcode).first();

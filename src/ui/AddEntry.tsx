@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
-import { findFoods } from '../db/foods';
+import { findByBarcode, findFoods } from '../db/foods';
 import { addLog, toGrams } from '../db/logs';
 import type { Food, FoodLog } from '../db/types';
 import { AppError } from '../domain/errors';
@@ -10,6 +10,7 @@ import type { Draft } from '../platform/drafts';
 import { useUnsaved } from './unsaved';
 import { FoodForm } from './FoodForm';
 import { NutrientTable } from './NutrientTable';
+import { Scanner } from './Scanner';
 
 interface Props { dayKey: string; mealType: FoodLog['mealType']; title: string; draft?: Draft; onDone: () => void }
 
@@ -18,6 +19,8 @@ export function AddEntry({ dayKey, mealType, title, draft, onDone }: Props) {
   const [foods, setFoods] = useState<Food[]>([]);
   const [food, setFood] = useState<Food>();
   const [creating, setCreating] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [barcode, setBarcode] = useState<string>();
   const [servingId, setServingId] = useState('');
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -66,14 +69,32 @@ export function AddEntry({ dayKey, mealType, title, draft, onDone }: Props) {
     window.scrollTo({ top: 0 });
   };
 
+  const onCode = async (code: string) => {
+    try {
+      const found = await findByBarcode(db, code);
+      setScanning(false);
+      if (found) return choose(found);
+      setBarcode(code);
+      setCreating(true);
+    } catch (error) {
+      setScanning(false);
+      await fail(error);
+    }
+  };
+
+  if (scanning) {
+    return <Scanner onCode={(code) => void onCode(code)} onClose={() => setScanning(false)} />;
+  }
+
   if (creating) {
-    return <FoodForm onDone={(saved) => { setCreating(false); if (saved) choose(saved); }} />;
+    return <FoodForm barcode={barcode} onDone={(saved) => { setCreating(false); setBarcode(undefined); if (saved) choose(saved); }} />;
   }
 
   if (!food) {
     return (
       <section>
         <h2>{title}: что добавить?</h2>
+        <button type="button" onClick={() => { setMessage(''); setScanning(true); }}>Сканировать штрих-код</button>
         <label>
           Поиск
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />

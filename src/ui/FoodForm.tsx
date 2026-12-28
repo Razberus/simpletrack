@@ -9,11 +9,11 @@ import { parseNumber } from '../domain/numbers';
 import type { Draft } from '../platform/drafts';
 import { useUnsaved } from './unsaved';
 
-interface Props { food?: Food; draft?: Draft; onDone: (saved?: Food) => void }
+interface Props { barcode?: string; food?: Food; draft?: Draft; onDone: (saved?: Food) => void }
 
-export function FoodForm({ food, draft, onDone }: Props) {
+export function FoodForm({ food, draft, barcode, onDone }: Props) {
   const [initial] = useState(() => ({
-    name: food?.name ?? '', brand: food?.brand ?? '', barcode: food?.barcode ?? '',
+    name: food?.name ?? '', brand: food?.brand ?? '', barcode: food?.barcode ?? barcode ?? '',
     fiber: String(food?.fiber ?? ''),
     calories: String(food?.calories ?? ''), protein: String(food?.protein ?? ''),
     fat: String(food?.fat ?? ''), carbs: String(food?.carbs ?? ''),

@@ -3,8 +3,8 @@ import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
 import { listNorms, normFor } from '../db/norms';
 import type { DayNorm, FoodLog, Weight } from '../db/types';
-import { deleteWeight, listWeights, saveWeight } from '../db/weights';
-import { dayKeyToDate, formatDay, toDayKey } from '../domain/dates';
+import { deleteWeight, listWeights } from '../db/weights';
+import { dayKeyToDate, daysBetween, formatDay, toDayKey } from '../domain/dates';
 import { average, history, lastDays } from '../domain/history';
 import { one } from '../domain/portion';
 
@@ -17,8 +17,6 @@ export function StatsSection({ active }: { active: boolean }) {
   const [logs, setLogs] = useState<FoodLog[]>([]);
   const [norms, setNorms] = useState<DayNorm[]>([]);
   const [weights, setWeights] = useState<Weight[]>([]);
-  const [date, setDate] = useState(today);
-  const [value, setValue] = useState('');
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
@@ -52,10 +50,12 @@ export function StatsSection({ active }: { active: boolean }) {
   const mean = average(days);
   const top = Math.max(1, ...days.map((d) => Math.max(d.total.calories, normFor(norms, d.dayKey)?.calories ?? 0)));
 
-  const points = weights.filter((w) => w.dayKey >= keys[0]! && w.dayKey <= today);
+  const points = weights;
+  const first = points[0]?.dayKey ?? today;
+  const span = Math.max(1, daysBetween(first, points[points.length - 1]?.dayKey ?? today));
   const low = Math.min(...points.map((w) => w.weight)) - 0.5;
   const high = Math.max(...points.map((w) => w.weight)) + 0.5;
-  const x = (key: string) => 10 + (keys.indexOf(key) / (period - 1)) * 280;
+  const x = (key: string) => 10 + (daysBetween(first, key) / span) * 280;
   const y = (weight: number) => 130 - ((weight - low) / (high - low)) * 120;
 
   return (
@@ -88,14 +88,8 @@ export function StatsSection({ active }: { active: boolean }) {
         );
       })}
 
-      <h3>Вес</h3>
-      <label>Дата<input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} /></label>
-      <label>Вес, кг<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
-      <button type="button" onClick={() => void act(async () => {
-        if (!date || date > today) return setMessage('Выберите дату не позже сегодняшней');
-        await saveWeight(db, date, value);
-        setValue('');
-      })}>Записать вес</button>
+      <h3>Вес за всё время</h3>
+      <p><small>Записывается в «Дневнике» раз в неделю.</small></p>
       {message && <p role="alert">{message}</p>}
 
       {points.length > 0 ? (
@@ -104,7 +98,7 @@ export function StatsSection({ active }: { active: boolean }) {
             <polyline points={points.map((w) => `${x(w.dayKey)},${y(w.weight)}`).join(' ')} />
             {points.map((w) => <circle key={w.id} cx={x(w.dayKey)} cy={y(w.weight)} r="4" />)}
           </svg>
-          <p><small>{short(keys[0]!)} — {short(today)}, от {one(low + 0.5)} до {one(high - 0.5)} кг</small></p>
+          <p><small>{short(first)} — {short(points[points.length - 1]!.dayKey)}, от {one(low + 0.5)} до {one(high - 0.5)} кг</small></p>
           {[...points].reverse().map((w) => (
             <div key={w.id} className="weight">
               <span>{formatDay(w.dayKey)}: {one(w.weight)} кг</span>
@@ -113,7 +107,7 @@ export function StatsSection({ active }: { active: boolean }) {
           ))}
         </>
       ) : (
-        <p>За эти дни вес не записан.</p>
+        <p>Вес пока не записан.</p>
       )}
     </section>
   );

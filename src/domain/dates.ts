@@ -47,3 +47,6 @@ export function shiftDay(key: string, days: number): string {
   date.setDate(date.getDate() + days);
   return toDayKey(date);
 }
+
+export const daysBetween = (from: string, to: string): number =>
+  Math.round((new Date(`${to}T12:00:00`).getTime() - new Date(`${from}T12:00:00`).getTime()) / 86_400_000);

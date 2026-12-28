@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BASE_SERVINGS } from '../domain/baseFoods';
 import { syncBaseFoods } from './base';
 import { AppDb } from './db';
+import { deleteFood, findByBarcode, saveFood } from './foods';
 import { deleteWeight, listWeights, saveWeight } from './weights';
 
 let db: AppDb;
@@ -28,5 +29,15 @@ describe('вес и порции базы', () => {
     for (const [id, s] of Object.entries(BASE_SERVINGS)) {
       expect((await db.foods.get(id))?.servings).toEqual([{ id: `${id}-piece`, ...s }]);
     }
+  });
+});
+
+describe('штрих-код', () => {
+  it('находит только неудалённый продукт', async () => {
+    const data = { name: 'Т', category: '', barcode: '4600000000001', calories: 1, protein: 0, fat: 0, carbs: 0, servings: [] };
+    const food = await saveFood(db, data);
+    expect((await findByBarcode(db, data.barcode))?.id).toBe(food.id);
+    await deleteFood(db, food);
+    expect(await findByBarcode(db, data.barcode)).toBeUndefined();
   });
 });

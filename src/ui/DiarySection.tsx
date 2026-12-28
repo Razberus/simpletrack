@@ -13,6 +13,8 @@ import { AddEntry } from './AddEntry';
 import { EditEntry } from './EditEntry';
 import { NutrientTable } from './NutrientTable';
 
+import { WeighIn } from './WeighIn';
+
 export function DiarySection({ active, resume }: { active: boolean; resume?: Draft }) {
   const [draft, setDraft] = useState<Draft>();
   // Пустой выбор означает «сегодня».
@@ -104,6 +106,7 @@ export function DiarySection({ active, resume }: { active: boolean; resume?: Dra
         <button type="button" className="secondary" aria-label="Следующий день" disabled={day === today} onClick={() => go(shiftDay(day, 1))}>▶</button>
       </div>
       {day !== today && <button type="button" onClick={() => pick(undefined)}>Вернуться к сегодня</button>}
+      {day === today && <WeighIn today={today} active={active} />}
       <NutrientTable head="Съедено" values={total} norm={norm} goal={norm?.goal} />
       {norm && (
         <p>
