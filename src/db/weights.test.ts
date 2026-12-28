@@ -4,7 +4,7 @@ import { BASE_SERVINGS } from '../domain/baseFoods';
 import { syncBaseFoods } from './base';
 import { AppDb } from './db';
 import { deleteFood, findByBarcode, saveFood } from './foods';
-import { deleteWeight, listWeights, saveWeight } from './weights';
+import { deleteWeight, ensureStartWeight, listWeights, saveWeight } from './weights';
 
 let db: AppDb;
 beforeEach(() => {
@@ -39,5 +39,21 @@ describe('штрих-код', () => {
     expect((await findByBarcode(db, data.barcode))?.id).toBe(food.id);
     await deleteFood(db, food);
     expect(await findByBarcode(db, data.barcode)).toBeUndefined();
+  });
+});
+
+describe('начальный вес', () => {
+  it('берётся из анкеты один раз', async () => {
+    await db.profile.put({
+      id: 'p', userId: 'local', createdAt: new Date(2026, 0, 5, 12).getTime(), updatedAt: 1, deletedAt: null, version: 1,
+      sex: 'male', birthDate: '1990-01-01', heightCm: 180, weightKg: 90, targetWeightKg: 80,
+      activity: 'min', goal: 'lose', macroPercent: { protein: 25, fat: 30, carbs: 45 }, manualNorm: null,
+    });
+    await ensureStartWeight(db);
+    const [start] = await listWeights(db);
+    expect(start).toMatchObject({ dayKey: '2026-01-05', weight: 90 });
+    await deleteWeight(db, start!);
+    await ensureStartWeight(db);
+    expect(await listWeights(db)).toHaveLength(0);
   });
 });

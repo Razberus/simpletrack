@@ -30,7 +30,8 @@ export function AddEntry({ dayKey, mealType, title, draft, onDone }: Props) {
     setMessage(error instanceof AppError ? error.message : await reportError(db, error, __APP_VERSION__));
 
   useEffect(() => {
-    findFoods(db, query).then(setFoods).catch(fail);
+    if (!query.trim()) return setFoods([]);
+    findFoods(db, query).then((all) => setFoods(all.slice(0, 50))).catch(fail);
   }, [query]);
 
   // Восстановление незаконченной записи.
@@ -99,7 +100,7 @@ export function AddEntry({ dayKey, mealType, title, draft, onDone }: Props) {
           Поиск
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        {foods.length === 0 && <p>Ничего не найдено</p>}
+        {foods.length === 0 && <p>{query.trim() ? 'Ничего не найдено' : 'Начните писать название'}</p>}
         {foods.map((f) => (
           <button type="button" key={f.id} className="item" onClick={() => choose(f)}>
             <span>{f.name}{f.brand ? ` · ${f.brand}` : ''}</span>

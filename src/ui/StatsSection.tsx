@@ -3,7 +3,7 @@ import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
 import { listNorms, normFor } from '../db/norms';
 import type { DayNorm, FoodLog, Weight } from '../db/types';
-import { deleteWeight, listWeights } from '../db/weights';
+import { deleteWeight, ensureStartWeight, listWeights } from '../db/weights';
 import { dayKeyToDate, daysBetween, formatDay, toDayKey } from '../domain/dates';
 import { average, history, lastDays } from '../domain/history';
 import { one } from '../domain/portion';
@@ -25,6 +25,7 @@ export function StatsSection({ active }: { active: boolean }) {
       setToday(now);
       setLogs(await db.foodLogs.where('dayKey').between(lastDays(now, 30)[0]!, now, true, true).toArray());
       setNorms(await listNorms(db));
+      await ensureStartWeight(db);
       setWeights(await listWeights(db));
     } catch (error) {
       setMessage(await reportError(db, error, __APP_VERSION__));

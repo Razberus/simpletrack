@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { reportError } from '../db/errorLog';
-import { listWeights, saveWeight } from '../db/weights';
+import { ensureStartWeight, listWeights, saveWeight } from '../db/weights';
 import { AppError } from '../domain/errors';
 import { needsWeighIn } from '../domain/weighIn';
 
@@ -15,7 +15,7 @@ export function WeighIn({ today, active }: { today: string; active: boolean }) {
     setMessage(error instanceof AppError ? error.message : await reportError(db, error, __APP_VERSION__));
 
   useEffect(() => {
-    if (active) listWeights(db).then((w) => setDue(needsWeighIn(w, today))).catch(fail);
+    if (active) ensureStartWeight(db).then(() => listWeights(db)).then((w) => setDue(needsWeighIn(w, today))).catch(fail);
   }, [today, active]);
 
   const save = async () => {

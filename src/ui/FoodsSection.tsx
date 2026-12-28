@@ -21,7 +21,8 @@ export function FoodsSection({ active, resume }: { active: boolean; resume?: Dra
   const fail = useCallback(async (error: unknown) => setMessage(await reportError(db, error, __APP_VERSION__)), []);
 
   useEffect(() => {
-    findFoods(db, query).then(setFoods).catch(fail);
+    if (!query.trim()) return setFoods([]);
+    findFoods(db, query).then((all) => setFoods(all.slice(0, 50))).catch(fail);
   }, [query, view, active, fail]);
 
   const open = (next: View) => {
@@ -88,7 +89,7 @@ export function FoodsSection({ active, resume }: { active: boolean; resume?: Dra
         Поиск
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      {foods.length === 0 && <p>{query ? 'Ничего не найдено' : 'Продуктов пока нет'}</p>}
+      {foods.length === 0 && <p>{query.trim() ? 'Ничего не найдено' : 'Начните писать название'}</p>}
       {foods.map((food) => (
         <button type="button" key={food.id} className="item" onClick={() => open({ name: 'card', food })}>
           <span>{food.name}{food.brand ? ` · ${food.brand}` : ''}</span>
