@@ -44,7 +44,7 @@ export function FoodsSection({ active, resume }: { active: boolean; resume?: Dra
       const food = saved ?? view.food;
       if (!food) return open({ name: 'list' });
       // После исправления продукта, который уже есть в дневнике, спрашиваем о пересчёте.
-      const logs = saved && view.food ? await outdatedLogs(db, saved) : [];
+      const logs = saved && view.food ? await outdatedLogs(db, saved, view.food) : [];
       open(logs.length > 0 ? { name: 'recalc', food, logs } : { name: 'card', food });
     };
     return <FoodForm food={view.food} draft={view.draft} onDone={(saved) => void done(saved).catch(fail)} />;

@@ -7,6 +7,7 @@ import { deleteWeight, ensureStartWeight, listWeights } from '../db/weights';
 import { dayKeyToDate, daysBetween, formatDay, toDayKey } from '../domain/dates';
 import { average, history, lastDays } from '../domain/history';
 import { one } from '../domain/portion';
+import { useDayChange } from './useDayChange';
 
 const short = (key: string) => dayKeyToDate(key).slice(0, 5);
 const kcal = (v: number) => Math.round(v).toLocaleString('ru');
@@ -35,6 +36,8 @@ export function StatsSection({ active }: { active: boolean }) {
   useEffect(() => {
     if (active) void load();
   }, [active, load]);
+
+  useDayChange(today, load);
 
   const act = async (work: () => Promise<void>) => {
     try {

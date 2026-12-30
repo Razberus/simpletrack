@@ -14,6 +14,7 @@ import { EditEntry } from './EditEntry';
 import { NutrientTable } from './NutrientTable';
 
 import { WeighIn } from './WeighIn';
+import { useDayChange } from './useDayChange';
 
 export function DiarySection({ active, resume }: { active: boolean; resume?: Draft }) {
   const [draft, setDraft] = useState<Draft>();
@@ -38,6 +39,8 @@ export function DiarySection({ active, resume }: { active: boolean; resume?: Dra
       setMessage(await reportError(db, error, __APP_VERSION__));
     }
   }, [picked]);
+
+  useDayChange(today, load);
 
   useEffect(() => {
     if (active) void load();

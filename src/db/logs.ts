@@ -46,15 +46,18 @@ export async function deleteLog(db: AppDb, log: FoodLog): Promise<void> {
 }
 
 /** Записи продукта, которые изменятся при пересчёте по его новым цифрам. */
-export async function outdatedLogs(db: AppDb, food: Food): Promise<FoodLog[]> {
+export async function outdatedLogs(db: AppDb, food: Food, previous?: Food): Promise<FoodLog[]> {
   const logs = await db.foodLogs.filter((l) => l.foodId === food.id && l.deletedAt === null).toArray();
   return logs.flatMap((log) => {
-    const serving = food.servings.find((s) => s.name === log.servingName);
+    // Порция ищется по id из прежней версии продукта: так переживается переименование.
+    const oldId = previous?.servings.find((s) => s.name === log.servingName)?.id;
+    const serving = food.servings.find((s) => s.id === oldId) ?? food.servings.find((s) => s.name === log.servingName);
+    const servingName = serving?.name ?? log.servingName;
     const snapshot = copyOf(food);
     const grams = serving ? log.amount * serving.grams : log.grams;
-    const same = grams === log.grams
+    const same = grams === log.grams && servingName === log.servingName
       && (Object.keys(snapshot) as (keyof typeof snapshot)[]).every((k) => snapshot[k] === log.snapshot[k]);
-    return same ? [] : [touch(log, { snapshot, grams, servingGrams: serving?.grams ?? log.servingGrams })];
+    return same ? [] : [touch(log, { snapshot, grams, servingName, servingGrams: serving?.grams ?? log.servingGrams })];
   });
 }
 
